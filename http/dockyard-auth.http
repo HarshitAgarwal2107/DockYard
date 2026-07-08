@@ -1,0 +1,59 @@
+### Dockyard - Phase 2 auth verification
+### IntelliJ: click the green ▶ arrow above each request.
+### Run them top to bottom. The login token is captured automatically
+### and reused by the protected requests below.
+
+@gateway = http://localhost:8080
+
+### 1. Protected route WITHOUT a token  -> expect 401 Unauthorized
+GET {{gateway}}/api/garage/ping
+
+### 2. Login as OWNER -> expect 200 + a token
+# The response's token is saved into the "owner_token" variable.
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "owner",
+  "password": "owner123"
+}
+
+> {%
+    client.global.set("owner_token", response.body.token);
+    client.test("login returned a token", function () {
+        client.assert(response.status === 200, "expected 200");
+        client.assert(response.body.token != null, "no token in response");
+    });
+%}
+
+### 3. Same protected route WITH the owner token -> expect 200 + garage ping
+GET {{gateway}}/api/garage/ping
+Authorization: Bearer {{owner_token}}
+
+### 4. Driver guest token (no credentials) -> expect 200 + a DRIVER token
+POST {{gateway}}/api/auth/guest
+
+> {%
+    client.global.set("guest_token", response.body.token);
+    client.test("guest returned a DRIVER token", function () {
+        client.assert(response.status === 200, "expected 200");
+        client.assert(response.body.role === "DRIVER", "role should be DRIVER");
+    });
+%}
+
+### 5. Protected route WITH the guest token -> also 200 (any valid token passes for now)
+GET {{gateway}}/api/garage/ping
+Authorization: Bearer {{guest_token}}
+
+### 6. Wrong password -> expect 401
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "owner",
+  "password": "wrongpassword"
+}
+
+### 7. Garbage token -> expect 401 (signature check fails)
+GET {{gateway}}/api/garage/ping
+Authorization: Bearer not.a.real.token

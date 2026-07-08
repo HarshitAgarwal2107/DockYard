@@ -1,0 +1,28 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth-service
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/auth/**
+            - id: garage-service
+              uri: lb://garage-service
+              predicates:
+                - Path=/api/garage/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+# MUST be identical to auth-service's jwt.secret
+jwt:
+  secret: "dockyard-dev-secret-change-me-please-0123456789-abcdefghij"

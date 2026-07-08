@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner console &middot; Dockyard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="">
+<div class="stripe"></div>
+<header class="topbar">
+  <span class="mark">P</span><span class="brand">Dockyard</span>
+  <span style="flex:1"></span>
+  <button class="linkbtn" id="out">Sign out</button>
+</header>
+
+<main>
+  <section class="board board-wide">
+    <span class="tag">OWNER</span>
+    <h2 style="margin-top:.8rem">Your garages</h2>
+    <p class="who">Signed in as <b id="who">-</b></p>
+
+    <div class="toolrow">
+      <button class="btn btn-inline" id="new-garage">+ New garage</button>
+      <span class="msg" id="list-msg"></span>
+    </div>
+
+    <!-- inline create form, hidden until "+ New garage" -->
+    <div class="card create-card" id="create-card" hidden>
+      <h3>Register a garage</h3>
+      <form id="create-form" class="create-row">
+        <input type="text" id="garage-name" placeholder="e.g. Riverside Mall - Basement" maxlength="60" autocomplete="off">
+        <button class="btn btn-inline" type="submit">Create &amp; open blueprint</button>
+        <button class="linkbtn" type="button" id="create-cancel">Cancel</button>
+      </form>
+      <p class="msg error" id="create-msg"></p>
+    </div>
+
+    <div id="garage-list" class="garage-grid">
+      <p class="muted" id="loading">Loading garages...</p>
+    </div>
+  </section>
+</main>
+
+<footer>DOCKYARD &middot; OWNER CONSOLE</footer>
+
+<script src="app.js"></script>
+<script>
+  const s = requireRole("OWNER", "owner-login.html");
+  document.getElementById("who").textContent = s.user || s.role;
+  document.getElementById("out").addEventListener("click", () => { clearSession(); window.location.href = "owner-login.html"; });
+
+  const list = document.getElementById("garage-list");
+  const listMsg = document.getElementById("list-msg");
+
+  function fmtWhen(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " +
+           d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+
+  async function loadGarages() {
+    list.innerHTML = '<p class="muted">Loading garages...</p>';
+    let res;
+    try { res = await apiGet("/api/garage/garages"); }
+    catch { list.innerHTML = '<p class="muted">Can\'t reach the server. Is the gateway running on :8080?</p>'; return; }
+    if (res.status === 401) { clearSession(); window.location.href = "owner-login.html"; return; }
+    if (!res.ok) { list.innerHTML = `<p class="muted">Failed to load garages (${res.status}).</p>`; return; }
+    const garages = await res.json();
+
+    if (garages.length === 0) {
+      list.innerHTML = '<div class="card empty-card"><p>No garages yet.</p>' +
+        '<p class="muted">Hit <b>+ New garage</b> to register one and draw its blueprint.</p></div>';
+      return;
+    }
+
+    list.innerHTML = "";
+    for (const g of garages) {
+      const card = document.createElement("div");
+      card.className = "card garage-card";
+      card.innerHTML = `
+        <div class="garage-card-head">
+          <h4></h4>
+          <button class="linkbtn danger del" title="Delete garage">&times;</button>
+        </div>
+        <p class="stats">${g.levelCount} LEVEL${g.levelCount === 1 ? "" : "S"} &middot; ${g.spotCount} SPOT${g.spotCount === 1 ? "" : "S"}</p>
+        <p class="muted small">updated ${fmtWhen(g.updatedAt)}</p>
+        <button class="btn btn-inline open">Open blueprint</button>`;
+      card.querySelector("h4").textContent = g.name;
+      card.querySelector(".open").addEventListener("click", () => {
+        sessionStorage.setItem("dockyard.garageId", g.id);
+        window.location.href = `blueprint.html?id=${g.id}`;
+      });
+      card.querySelector(".del").addEventListener("click", async () => {
+        if (!confirm(`Delete "${g.name}" and its whole blueprint?`)) return;
+        const r = await apiSend("DELETE", `/api/garage/garages/${g.id}`);
+        if (r.ok) loadGarages();
+        else { listMsg.textContent = `delete failed (${r.status})`; listMsg.className = "msg error"; }
+      });
+      list.appendChild(card);
+    }
+  }
+
+  // --- create flow ---
+  const createCard = document.getElementById("create-card");
+  const createForm = document.getElementById("create-form");
+  const nameInput = document.getElementById("garage-name");
+  const createMsg = document.getElementById("create-msg");
+
+  document.getElementById("new-garage").addEventListener("click", () => {
+    createCard.hidden = false;
+    createMsg.textContent = "";
+    nameInput.focus();
+  });
+  document.getElementById("create-cancel").addEventListener("click", () => {
+    createCard.hidden = true;
+    createForm.reset();
+  });
+  createForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = nameInput.value.trim();
+    if (!name) { createMsg.textContent = "Give the garage a name."; return; }
+    createMsg.textContent = "";
+    const res = await apiSend("POST", "/api/garage/garages", { name });
+    if (!res.ok) { createMsg.textContent = `Create failed (${res.status}).`; return; }
+    const garage = await res.json();
+    sessionStorage.setItem("dockyard.garageId", garage.id);
+    window.location.href = `blueprint.html?id=${garage.id}`;
+  });
+
+  loadGarages();
+</script>
+</body>
+</html>

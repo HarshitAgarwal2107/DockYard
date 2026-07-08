@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security console &middot; Dockyard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="security">
+<div class="stripe"></div>
+<header class="topbar">
+  <span class="mark">P</span><span class="brand">Dockyard</span>
+  <span style="flex:1"></span>
+  <button class="linkbtn" id="out">Sign out</button>
+</header>
+
+<main>
+  <section class="board">
+    <span class="tag">SECURITY</span>
+    <h2 style="margin-top:.8rem">Security console</h2>
+    <p class="who">Signed in as <b id="who">-</b></p>
+
+    <div class="card">
+      <h3>Status</h3>
+      <p>This console is a placeholder. Real tools land in the next phase.</p>
+    </div>
+
+    <div class="card">
+      <h3>Authenticated call &middot; /api/garage/ping</h3>
+      <code id="ping">calling...</code>
+    </div>
+  </section>
+</main>
+
+<footer>DOCKYARD &middot; SECURITY CONSOLE</footer>
+
+<script src="app.js"></script>
+<script>
+  const s = requireRole("SECURITY", "security-login.html");
+  document.getElementById("who").textContent = s.user || s.role;
+  document.getElementById("out").addEventListener("click", () => { clearSession(); window.location.href = "security-login.html"; });
+
+  // Prove the stored token opens a protected route through the gateway.
+  apiGet("/api/garage/ping")
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(d => { document.getElementById("ping").textContent = JSON.stringify(d); })
+    .catch(err => { document.getElementById("ping").textContent = "request failed (" + err + ")"; });
+</script>
+</body>
+</html>

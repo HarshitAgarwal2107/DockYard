@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blueprint editor &middot; Dockyard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="blueprint">
+<div class="stripe"></div>
+<header class="topbar">
+  <span class="mark">P</span><span class="brand">Dockyard</span>
+  <a class="linkbtn" href="owner-dashboard.html">&larr; Garages</a>
+  <input type="text" id="garage-name" class="name-input" maxlength="60" autocomplete="off" title="Garage name">
+  <span style="flex:1"></span>
+  <span class="msg" id="save-msg"></span>
+  <button class="btn btn-inline" id="save">Save blueprint</button>
+</header>
+
+<main class="bp-main">
+  <!-- tool palette -->
+  <div class="bp-toolbar" id="palette">
+    <span class="bp-label">DRAW</span>
+    <button class="toolbtn" data-tool="SPOT"><span class="sw sw-spot"></span>Spot <kbd>1</kbd></button>
+    <button class="toolbtn" data-tool="LANE"><span class="sw sw-lane"></span>Lane <kbd>2</kbd></button>
+    <button class="toolbtn" data-tool="WALL"><span class="sw sw-wall"></span>Wall <kbd>3</kbd></button>
+    <button class="toolbtn" data-tool="PILLAR"><span class="sw sw-pillar"></span>Pillar <kbd>4</kbd></button>
+    <button class="toolbtn" data-tool="ENTRANCE"><span class="sw sw-in"></span>Entrance <kbd>5</kbd></button>
+    <button class="toolbtn" data-tool="EXIT"><span class="sw sw-out"></span>Exit <kbd>6</kbd></button>
+    <button class="toolbtn" data-tool="ERASE"><span class="sw sw-erase"></span>Erase <kbd>7</kbd></button>
+    <span style="flex:1"></span>
+    <span class="bp-stat" id="stat"></span>
+  </div>
+
+  <!-- level tabs + grid controls -->
+  <div class="bp-toolbar bp-levels">
+    <span class="bp-label">LEVELS</span>
+    <span id="tabs" class="tabs"></span>
+    <button class="linkbtn" id="add-level">+ Level</button>
+    <span style="flex:1"></span>
+    <label class="dim">rows <input type="number" id="dim-rows" min="1" max="60"></label>
+    <label class="dim">cols <input type="number" id="dim-cols" min="1" max="60"></label>
+    <button class="linkbtn" id="rename-level">Rename</button>
+    <button class="linkbtn danger" id="delete-level">Delete level</button>
+  </div>
+
+  <!-- shown instead of the grid when the garage can't be loaded -->
+  <div id="load-error" class="card" hidden>
+    <h3>Couldn't open this garage</h3>
+    <p id="load-error-text" style="margin-bottom:1rem"></p>
+    <button class="btn btn-inline" id="load-retry">Retry</button>
+    <a class="linkbtn" href="owner-dashboard.html" style="margin-left:.5rem;display:inline-block;text-decoration:none">Back to garages</a>
+  </div>
+
+  <!-- the drawing surface -->
+  <div class="grid-scroll">
+    <div id="grid" class="bp-grid"></div>
+  </div>
+
+  <p class="bp-hint">Pick a tool, then click or drag across the grid. Right-click erases. Spots are numbered automatically, top-left to bottom-right. <b>Ctrl+S</b> saves.</p>
+</main>
+
+<footer>DOCKYARD &middot; BLUEPRINT EDITOR</footer>
+
+<script src="app.js"></script>
+<script src="blueprint.js"></script>
+</body>
+</html>

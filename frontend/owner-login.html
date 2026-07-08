@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner console &middot; Dockyard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="">
+<div class="stripe"></div>
+<header class="topbar"><span class="mark">P</span><span class="brand">Dockyard</span></header>
+
+<main>
+  <section class="panel">
+    <div class="panel-head">
+      <span class="tag">OWNER ACCESS</span>
+      <h2>Owner console</h2>
+      <p class="sub">Sign in to continue.</p>
+    </div>
+    <div class="panel-body">
+      <div class="field">
+        <label for="u">Username</label>
+        <input id="u" type="text" autocomplete="username" autofocus>
+      </div>
+      <div class="field">
+        <label for="p">Password</label>
+        <input id="p" type="password" autocomplete="current-password">
+      </div>
+      <button class="btn" id="go">Sign in</button>
+      <p class="msg" id="msg"></p>
+    </div>
+  </section>
+</main>
+
+<footer>DOCKYARD &middot; OWNER CONSOLE</footer>
+
+<script src="app.js"></script>
+<script>
+  const EXPECTED_ROLE = "OWNER";
+  const DASHBOARD = "owner-dashboard.html";
+  const btn = document.getElementById("go");
+  const msg = document.getElementById("msg");
+
+  async function submit() {
+    const u = document.getElementById("u").value.trim();
+    const p = document.getElementById("p").value;
+    if (!u || !p) { msg.className = "msg error"; msg.textContent = "Enter a username and password."; return; }
+
+    btn.disabled = true; msg.className = "msg"; msg.textContent = "Checking...";
+    try {
+      const data = await login(u, p);
+      if (data.role !== EXPECTED_ROLE) {
+        msg.className = "msg error";
+        msg.textContent = "That account can't sign in here. Use your " + data.role.toLowerCase() + " link.";
+        btn.disabled = false;
+        return;
+      }
+      saveSession(data.token, data.role, u);
+      msg.className = "msg ok"; msg.textContent = "Signed in. Redirecting...";
+      window.location.href = DASHBOARD;
+    } catch (e) {
+      msg.className = "msg error"; msg.textContent = e.message;
+      btn.disabled = false;
+    }
+  }
+  btn.addEventListener("click", submit);
+  document.getElementById("p").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+</script>
+</body>
+</html>

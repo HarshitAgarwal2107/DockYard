@@ -1,0 +1,177 @@
+/* Dockyard - wayfinding / garage-signage identity
+   concrete surfaces, high-vis markings, stencil-mono labels */
+:root{
+  --concrete:#15171c;
+  --panel:#1c2028;
+  --panel-2:#232833;
+  --line:#2c323d;
+  --ink:#e9ebee;
+  --muted:#868d98;
+  --amber:#ffbe0b;   /* owner / wayfinding high-vis */
+  --green:#3ddc84;   /* security / vacant */
+  --danger:#ff5d5d;
+  --accent:var(--amber);
+  --radius:4px;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --display:"Space Grotesk",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:var(--body);background:var(--concrete);color:var(--ink);
+  min-height:100vh;line-height:1.55;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;
+}
+a{color:inherit}
+
+/* hazard stripe - the signature high-vis marking */
+.stripe{height:6px;background:repeating-linear-gradient(135deg,var(--accent) 0 14px,transparent 14px 28px)}
+
+.topbar{display:flex;align-items:center;gap:.65rem;padding:1rem 1.5rem;border-bottom:1px solid var(--line)}
+.mark{
+  font-family:var(--mono);font-weight:700;letter-spacing:.02em;
+  border:2px solid var(--accent);color:var(--accent);
+  padding:.15rem .5rem;border-radius:var(--radius);font-size:.85rem;
+}
+.brand{font-family:var(--display);font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:.95rem}
+
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:2rem 1.25rem}
+
+/* ---- driver landing ---- */
+.hero{max-width:640px;text-align:center}
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.34em;text-transform:uppercase;color:var(--muted)}
+.hero h1{
+  font-family:var(--display);font-weight:600;line-height:1.02;
+  font-size:clamp(2.6rem,9vw,4.75rem);letter-spacing:-.01em;margin:.6rem 0 .4rem;
+}
+.hero h1 .hi{color:var(--accent)}
+.hero p{color:var(--muted);max-width:34ch;margin:0 auto 1.75rem}
+.chev{color:var(--accent);letter-spacing:.1em;font-family:var(--mono);opacity:.8}
+.soon{
+  display:inline-block;margin-top:1.5rem;font-family:var(--mono);font-size:.72rem;
+  letter-spacing:.2em;text-transform:uppercase;color:var(--muted);
+  border:1px dashed var(--line);border-radius:999px;padding:.4rem .9rem;
+}
+
+/* ---- access panel (login) ---- */
+.panel{
+  width:100%;max-width:380px;background:var(--panel);
+  border:1px solid var(--line);border-radius:8px;overflow:hidden;
+}
+.panel-head{padding:1.4rem 1.5rem 1.25rem;border-bottom:1px solid var(--line)}
+.tag{
+  display:inline-block;font-family:var(--mono);font-weight:700;font-size:.7rem;
+  letter-spacing:.22em;text-transform:uppercase;color:var(--concrete);
+  background:var(--accent);padding:.28rem .6rem;border-radius:var(--radius);
+}
+.panel-head h2{font-family:var(--display);font-weight:600;font-size:1.4rem;margin:.75rem 0 .15rem}
+.panel-head .sub{color:var(--muted);font-size:.85rem}
+.panel-body{padding:1.4rem 1.5rem 1.6rem;display:flex;flex-direction:column;gap:1rem}
+.field label{display:block;font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+.field input{
+  width:100%;background:var(--concrete);border:1px solid var(--line);color:var(--ink);
+  border-radius:var(--radius);padding:.7rem .8rem;font-size:.95rem;font-family:var(--body);
+}
+.field input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.btn{
+  width:100%;background:var(--accent);color:var(--concrete);border:none;cursor:pointer;
+  font-family:var(--mono);font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  font-size:.82rem;padding:.8rem;border-radius:var(--radius);transition:filter .12s;
+}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:progress}
+.msg{font-size:.83rem;min-height:1.1rem}
+.msg.error{color:var(--danger)}
+.msg.ok{color:var(--green)}
+
+/* ---- dashboard placeholder ---- */
+.board{width:100%;max-width:640px}
+.board h2{font-family:var(--display);font-weight:600;font-size:1.9rem;margin-bottom:.35rem}
+.board .who{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-bottom:1.5rem}
+.board .who b{color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1.25rem 1.4rem;margin-bottom:1rem}
+.card h3{font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+.card code{font-family:var(--mono);font-size:.82rem;color:var(--ink);word-break:break-all}
+.linkbtn{background:none;border:1px solid var(--line);color:var(--muted);cursor:pointer;
+  font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
+  padding:.5rem .9rem;border-radius:var(--radius)}
+.linkbtn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* security console re-skins the accent to signage green */
+body.security{--accent:var(--green)}
+
+/* ---- owner dashboard: garage list ---- */
+.board-wide{max-width:960px}
+.muted{color:var(--muted)}
+.small{font-size:.78rem}
+.btn-inline{width:auto;padding:.6rem 1.1rem}
+.toolrow{display:flex;align-items:center;gap:1rem;margin-bottom:1rem}
+.garage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
+.garage-card{margin-bottom:0;display:flex;flex-direction:column;gap:.35rem}
+.garage-card-head{display:flex;align-items:flex-start;gap:.5rem}
+.garage-card h4{font-family:var(--display);font-weight:600;font-size:1.05rem;flex:1;word-break:break-word}
+.garage-card .stats{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;color:var(--accent)}
+.garage-card .open{margin-top:.7rem}
+.linkbtn.danger{color:var(--danger);border-color:var(--line)}
+.linkbtn.danger:hover{border-color:var(--danger);color:var(--danger)}
+.empty-card{grid-column:1/-1;text-align:center;padding:2.2rem}
+.create-card{margin-bottom:1rem}
+.create-row{display:flex;gap:.6rem;flex-wrap:wrap}
+.create-row input{flex:1;min-width:220px;background:var(--concrete);border:1px solid var(--line);
+  color:var(--ink);border-radius:var(--radius);padding:.6rem .8rem;font-size:.95rem}
+.create-row input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+
+/* ---- blueprint editor ---- */
+:root{--cell:28px}
+body.blueprint main{display:block;padding:1.25rem 1.5rem;max-width:none}
+.name-input{background:none;border:none;border-bottom:1px dashed var(--line);color:var(--ink);
+  font-family:var(--display);font-weight:600;font-size:1.05rem;padding:.2rem .3rem;min-width:260px}
+.name-input:focus{outline:none;border-bottom-color:var(--accent)}
+.bp-toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  padding:.6rem .9rem;margin-bottom:.75rem}
+.bp-label{font-family:var(--mono);font-size:.66rem;letter-spacing:.22em;color:var(--muted);margin-right:.35rem}
+.bp-stat{font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;color:var(--muted)}
+.toolbtn{display:flex;align-items:center;gap:.45rem;background:var(--panel-2);border:1px solid var(--line);
+  color:var(--ink);cursor:pointer;font-family:var(--mono);font-size:.74rem;letter-spacing:.05em;
+  padding:.45rem .7rem;border-radius:var(--radius)}
+.toolbtn:hover{border-color:var(--muted)}
+.toolbtn.active{border-color:var(--accent);color:var(--accent)}
+.toolbtn kbd{font-family:var(--mono);font-size:.62rem;color:var(--muted);border:1px solid var(--line);
+  border-radius:3px;padding:0 .28rem}
+.sw{width:12px;height:12px;border-radius:2px;display:inline-block}
+.sw-spot{background:rgba(255,190,11,.25);outline:1px solid var(--amber)}
+.sw-lane{background:#2b313d}
+.sw-wall{background:#4a5160}
+.sw-pillar{background:radial-gradient(circle,#6a7180 0 3px,#2b313d 3px)}
+.sw-in{background:rgba(61,220,132,.3);outline:1px solid var(--green)}
+.sw-out{background:rgba(255,93,93,.3);outline:1px solid var(--danger)}
+.sw-erase{background:transparent;outline:1px dashed var(--muted)}
+.tabs{display:flex;gap:.35rem;flex-wrap:wrap}
+.tab{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);cursor:pointer;
+  font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;padding:.4rem .8rem;border-radius:var(--radius)}
+.tab.active{border-color:var(--accent);color:var(--accent)}
+.dim{font-family:var(--mono);font-size:.68rem;letter-spacing:.12em;color:var(--muted);
+  display:flex;align-items:center;gap:.35rem}
+.dim input{width:58px;background:var(--concrete);border:1px solid var(--line);color:var(--ink);
+  border-radius:var(--radius);padding:.3rem .4rem;font-family:var(--mono);font-size:.78rem}
+.grid-scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);
+  padding:1rem;max-height:calc(100vh - 300px)}
+.bp-grid{display:grid;gap:1px;background:var(--line);width:max-content;
+  border:1px solid var(--line);user-select:none}
+.cellb{width:var(--cell);height:var(--cell);background:var(--concrete);cursor:crosshair;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:.56rem;font-weight:600;color:var(--muted);overflow:hidden}
+.cellb:hover{filter:brightness(1.45)}
+.cellb.k-SPOT{background:rgba(255,190,11,.16);box-shadow:inset 0 0 0 1px rgba(255,190,11,.55);color:var(--amber)}
+.cellb.k-LANE{background:#2b313d}
+.cellb.k-WALL{background:#4a5160}
+.cellb.k-PILLAR{background:radial-gradient(circle,#6a7180 0 5px,#2b313d 5px);color:transparent}
+.cellb.k-ENTRANCE{background:rgba(61,220,132,.2);box-shadow:inset 0 0 0 1px rgba(61,220,132,.6);color:var(--green)}
+.cellb.k-EXIT{background:rgba(255,93,93,.2);box-shadow:inset 0 0 0 1px rgba(255,93,93,.6);color:var(--danger)}
+.bp-hint{color:var(--muted);font-size:.8rem;margin-top:.75rem}
+.bp-hint b{color:var(--ink)}
+
+footer{padding:1rem 1.5rem;border-top:1px solid var(--line);color:var(--muted);
+  font-family:var(--mono);font-size:.68rem;letter-spacing:.12em}

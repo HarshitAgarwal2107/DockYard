@@ -1,0 +1,14 @@
+com\dockyard\garage\web\GarageDtos$GarageDetail.class
+com\dockyard\garage\web\GarageDtos$GarageSummary.class
+com\dockyard\garage\model\Garage.class
+com\dockyard\garage\service\GarageService.class
+com\dockyard\garage\web\GarageController.class
+com\dockyard\garage\model\CellKind.class
+com\dockyard\garage\model\Level.class
+com\dockyard\garage\model\Cell.class
+com\dockyard\garage\web\GarageDtos$CreateGarageRequest.class
+com\dockyard\garage\web\GarageDtos.class
+com\dockyard\garage\repo\GarageRepository.class
+com\dockyard\garage\web\GarageDtos$CellDto.class
+com\dockyard\garage\web\GarageDtos$LevelDto.class
+com\dockyard\garage\web\GarageDtos$LayoutRequest.class
