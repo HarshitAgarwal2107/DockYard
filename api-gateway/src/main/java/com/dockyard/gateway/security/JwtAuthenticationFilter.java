@@ -12,6 +12,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Validates the JWT on protected API routes. Leaves the auth endpoints open,
@@ -25,6 +26,12 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/auth/login",
             "/api/auth/guest"
     );
+
+    // Driver scan flow: garage metadata, blueprint and spots are readable with
+    // NO token at all (the QR points a phone straight here). GET only - every
+    // write still needs a token, and OWNER is enforced in garage-service.
+    private static final Pattern PUBLIC_GET = Pattern.compile(
+            "^/api/garage/[^/]+(/blueprint|/spots)?$");
 
     private final GatewayJwtValidator validator;
 
@@ -44,6 +51,14 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         // Only API routes are guarded; anything else passes through
         if (!path.startsWith("/api/") || isOpen(path)) {
             return chain.filter(exchange);
+        }
+
+        // Public driver reads pass without a token; strip any spoofed role headers
+        if (exchange.getRequest().getMethod() == HttpMethod.GET && PUBLIC_GET.matcher(path).matches()) {
+            ServerWebExchange cleaned = exchange.mutate()
+                    .request(r -> r.headers(h -> { h.remove("X-User"); h.remove("X-Role"); }))
+                    .build();
+            return chain.filter(cleaned);
         }
 
         String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);

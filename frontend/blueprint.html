@@ -15,37 +15,57 @@
   <input type="text" id="garage-name" class="name-input" maxlength="60" autocomplete="off" title="Garage name">
   <span style="flex:1"></span>
   <span class="msg" id="save-msg"></span>
+  <button class="linkbtn" id="download">Download JSON</button>
   <button class="btn btn-inline" id="save">Save blueprint</button>
 </header>
 
 <main class="bp-main">
   <!-- tool palette -->
   <div class="bp-toolbar" id="palette">
-    <span class="bp-label">DRAW</span>
-    <button class="toolbtn" data-tool="SPOT"><span class="sw sw-spot"></span>Spot <kbd>1</kbd></button>
-    <button class="toolbtn" data-tool="LANE"><span class="sw sw-lane"></span>Lane <kbd>2</kbd></button>
-    <button class="toolbtn" data-tool="WALL"><span class="sw sw-wall"></span>Wall <kbd>3</kbd></button>
-    <button class="toolbtn" data-tool="PILLAR"><span class="sw sw-pillar"></span>Pillar <kbd>4</kbd></button>
-    <button class="toolbtn" data-tool="ENTRANCE"><span class="sw sw-in"></span>Entrance <kbd>5</kbd></button>
-    <button class="toolbtn" data-tool="EXIT"><span class="sw sw-out"></span>Exit <kbd>6</kbd></button>
-    <button class="toolbtn" data-tool="ERASE"><span class="sw sw-erase"></span>Erase <kbd>7</kbd></button>
+    <span class="bp-label">TOOLS</span>
+    <button class="toolbtn" data-tool="floor"><span class="sw sw-floor"></span>Floor <kbd>0</kbd></button>
+    <button class="toolbtn" data-tool="select"><span class="sw sw-select"></span>Select <kbd>1</kbd></button>
+    <button class="toolbtn" data-tool="spot"><span class="sw sw-spot"></span>Spot <kbd>2</kbd></button>
+    <button class="toolbtn" data-tool="lane"><span class="sw sw-lane"></span>Lane <kbd>3</kbd></button>
+    <button class="toolbtn" data-tool="wall"><span class="sw sw-wall"></span>Wall <kbd>4</kbd></button>
+    <button class="toolbtn" data-tool="pillar"><span class="sw sw-pillar"></span>Pillar <kbd>5</kbd></button>
+    <button class="toolbtn" data-tool="entrance"><span class="sw sw-in"></span>Entrance <kbd>6</kbd></button>
+    <button class="toolbtn" data-tool="exit"><span class="sw sw-out"></span>Exit <kbd>7</kbd></button>
+    <button class="toolbtn" data-tool="camera"><span class="sw sw-camera"></span>Camera <kbd>8</kbd></button>
+    <button class="toolbtn" data-tool="erase"><span class="sw sw-erase"></span>Erase <kbd>9</kbd></button>
+    <button class="linkbtn" id="undo" title="Undo (Ctrl+Z)" disabled>&#8630; Undo</button>
+    <button class="linkbtn" id="redo" title="Redo (Ctrl+Y)" disabled>&#8631; Redo</button>
+    <label class="snapbox" title="Snap to grid (hold Alt to bypass)">
+      <input type="checkbox" id="snap" checked> <span id="snap-label">SNAP 0.5&nbsp;M</span>
+    </label>
     <span style="flex:1"></span>
     <span class="bp-stat" id="stat"></span>
   </div>
 
-  <!-- level tabs + grid controls -->
+  <!-- floor boundary status / editing -->
+  <div class="bp-toolbar bp-floor">
+    <span class="bp-label">FLOOR</span>
+    <span class="bp-stat" id="floor-status"></span>
+    <button class="linkbtn" id="edit-floor" hidden>Edit floor</button>
+    <button class="btn btn-inline" id="confirm-floor" hidden>Confirm floor</button>
+    <button class="linkbtn" id="cancel-floor" hidden>Cancel edit</button>
+    <span class="msg error" id="floor-msg"></span>
+    <span style="flex:1"></span>
+    <span class="msg error" id="oob-warn"></span>
+    <button class="linkbtn danger" id="oob-jump" hidden>Show outside element</button>
+  </div>
+
+  <!-- level tabs -->
   <div class="bp-toolbar bp-levels">
     <span class="bp-label">LEVELS</span>
     <span id="tabs" class="tabs"></span>
     <button class="linkbtn" id="add-level">+ Level</button>
     <span style="flex:1"></span>
-    <label class="dim">rows <input type="number" id="dim-rows" min="1" max="60"></label>
-    <label class="dim">cols <input type="number" id="dim-cols" min="1" max="60"></label>
     <button class="linkbtn" id="rename-level">Rename</button>
     <button class="linkbtn danger" id="delete-level">Delete level</button>
   </div>
 
-  <!-- shown instead of the grid when the garage can't be loaded -->
+  <!-- shown instead of the canvas when the garage can't be loaded -->
   <div id="load-error" class="card" hidden>
     <h3>Couldn't open this garage</h3>
     <p id="load-error-text" style="margin-bottom:1rem"></p>
@@ -53,17 +73,23 @@
     <a class="linkbtn" href="owner-dashboard.html" style="margin-left:.5rem;display:inline-block;text-decoration:none">Back to garages</a>
   </div>
 
-  <!-- the drawing surface -->
-  <div class="grid-scroll">
-    <div id="grid" class="bp-grid"></div>
+  <!-- the infinite canvas -->
+  <div class="canvas-wrap" id="canvas-wrap">
+    <div id="canvas"></div>
+    <div class="scalebar"><span id="scalebar-label">5 m</span><div class="scalebar-line" id="scalebar-line"></div></div>
+    <div class="readout"><b id="ro-dims"></b><span id="ro-pos"></span> &middot; <span id="ro-zoom"></span></div>
+    <div id="props" class="props" hidden></div>
   </div>
 
-  <p class="bp-hint">Pick a tool, then click or drag across the grid. Right-click erases. Spots are numbered automatically, top-left to bottom-right. <b>Ctrl+S</b> saves.</p>
+  <p class="bp-hint"><b>Map the floor first:</b> with the Floor tool, click to add corner points, click-drag to add curved points, then click the first point (or <b>Enter</b>) to close &middot; <b>Esc</b> cancels, <b>Backspace</b> removes the last point. Then: <b>left-drag</b> with a tool draws (plain clicks never create) &middot; <b>double-click</b> selects an element, drag the selection to move it &middot; <b>right-click</b> opens properties (element when selected, floor plan otherwise) &middot; <b>middle-mouse</b> drags pan (<b>Space</b>+drag as fallback) &middot; scroll zooms &middot; <b>Alt</b> bypasses snap &middot; <b>Del</b> deletes the selection &middot; <b>0&ndash;9</b> pick tools (cameras: drag from position toward where it should aim) &middot; <b>Ctrl+Z</b>/<b>Ctrl+Y</b> undo/redo &middot; <b>Ctrl+S</b> saves.</p>
 </main>
 
 <footer>DOCKYARD &middot; BLUEPRINT EDITOR</footer>
 
-<script src="app.js"></script>
-<script src="blueprint.js"></script>
+<script src="https://unpkg.com/konva@9/konva.min.js"></script>
+<script src="https://unpkg.com/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
+<script src="config.js?v=11"></script>
+<script src="app.js?v=11"></script>
+<script src="blueprint.js?v=11"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Dockyard frontend - shared helpers
-const API = "http://localhost:8080";
+const API = (window.DOCKYARD && window.DOCKYARD.gateway) || "http://localhost:8080";
 const TOKEN_KEY = "dockyard.token";
 const ROLE_KEY  = "dockyard.role";
 const USER_KEY  = "dockyard.user";

@@ -5,9 +5,10 @@ spring:
   application:
     name: garage-service
 
-  # In-memory H2 for now (resets on restart). Swap to Postgres later.
+  # File-backed H2 so garages/blueprints/spots survive restarts.
+  # The db lives in garage-service/data/ (relative to the module dir).
   datasource:
-    url: jdbc:h2:mem:garagedb;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:file:./data/garagedb;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -17,7 +18,7 @@ spring:
     open-in-view: false
   h2:
     console:
-      enabled: true   # visit http://localhost:8082/h2-console (JDBC URL: jdbc:h2:mem:garagedb)
+      enabled: true   # visit http://localhost:8082/h2-console (JDBC URL: jdbc:h2:file:./data/garagedb)
 
 eureka:
   client:

@@ -43,8 +43,24 @@
   </section>
 </main>
 
+<!-- QR modal -->
+<div class="modal-overlay" id="qr-modal" hidden>
+  <div class="modal">
+    <h3>Entrance QR &middot; <span id="qr-name"></span></h3>
+    <p class="muted small">Print this and stick it at the garage entrance. Scanning it opens the live spot map - no app, no login.</p>
+    <div class="qr-box" id="qr-box"></div>
+    <code id="qr-url" class="qr-url" title="click to copy"></code>
+    <div class="modal-row">
+      <button class="btn btn-inline" id="qr-download">Download PNG</button>
+      <button class="linkbtn" id="qr-close">Close</button>
+    </div>
+  </div>
+</div>
+
 <footer>DOCKYARD &middot; OWNER CONSOLE</footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
 <script>
   const s = requireRole("OWNER", "owner-login.html");
@@ -54,17 +70,10 @@
   const list = document.getElementById("garage-list");
   const listMsg = document.getElementById("list-msg");
 
-  function fmtWhen(iso) {
-    if (!iso) return "";
-    const d = new Date(iso);
-    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " +
-           d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  }
-
   async function loadGarages() {
     list.innerHTML = '<p class="muted">Loading garages...</p>';
     let res;
-    try { res = await apiGet("/api/garage/garages"); }
+    try { res = await apiGet("/api/garage"); }
     catch { list.innerHTML = '<p class="muted">Can\'t reach the server. Is the gateway running on :8080?</p>'; return; }
     if (res.status === 401) { clearSession(); window.location.href = "owner-login.html"; return; }
     if (!res.ok) { list.innerHTML = `<p class="muted">Failed to load garages (${res.status}).</p>`; return; }
@@ -85,21 +94,36 @@
           <h4></h4>
           <button class="linkbtn danger del" title="Delete garage">&times;</button>
         </div>
-        <p class="stats">${g.levelCount} LEVEL${g.levelCount === 1 ? "" : "S"} &middot; ${g.spotCount} SPOT${g.spotCount === 1 ? "" : "S"}</p>
-        <p class="muted small">updated ${fmtWhen(g.updatedAt)}</p>
-        <button class="btn btn-inline open">Open blueprint</button>`;
+        <p class="stats mono-id"></p>
+        <p class="stats spots-line">loading spots...</p>
+        <div class="card-actions">
+          <button class="btn btn-inline open">Open blueprint</button>
+          <button class="linkbtn qr">QR</button>
+        </div>`;
       card.querySelector("h4").textContent = g.name;
+      card.querySelector(".mono-id").textContent = g.id;
       card.querySelector(".open").addEventListener("click", () => {
         sessionStorage.setItem("dockyard.garageId", g.id);
-        window.location.href = `blueprint.html?id=${g.id}`;
+        window.location.href = `blueprint.html?id=${encodeURIComponent(g.id)}`;
       });
+      card.querySelector(".qr").addEventListener("click", () => openQr(g));
       card.querySelector(".del").addEventListener("click", async () => {
-        if (!confirm(`Delete "${g.name}" and its whole blueprint?`)) return;
-        const r = await apiSend("DELETE", `/api/garage/garages/${g.id}`);
+        if (!confirm(`Delete "${g.name}" (blueprint + spots included)?`)) return;
+        const r = await apiSend("DELETE", `/api/garage/${encodeURIComponent(g.id)}`);
         if (r.ok) loadGarages();
         else { listMsg.textContent = `delete failed (${r.status})`; listMsg.className = "msg error"; }
       });
       list.appendChild(card);
+
+      // spot count + occupancy, loaded lazily per card
+      apiGet(`/api/garage/${encodeURIComponent(g.id)}/spots`)
+        .then(r => r.ok ? r.json() : [])
+        .then(spots => {
+          const free = spots.filter(x => !x.occupied).length;
+          card.querySelector(".spots-line").textContent =
+            spots.length ? `${spots.length} SPOTS · ${free} FREE` : "no blueprint saved yet";
+        })
+        .catch(() => { card.querySelector(".spots-line").textContent = ""; });
     }
   }
 
@@ -123,11 +147,44 @@
     const name = nameInput.value.trim();
     if (!name) { createMsg.textContent = "Give the garage a name."; return; }
     createMsg.textContent = "";
-    const res = await apiSend("POST", "/api/garage/garages", { name });
+    const res = await apiSend("POST", "/api/garage", { name });
     if (!res.ok) { createMsg.textContent = `Create failed (${res.status}).`; return; }
     const garage = await res.json();
     sessionStorage.setItem("dockyard.garageId", garage.id);
-    window.location.href = `blueprint.html?id=${garage.id}`;
+    window.location.href = `blueprint.html?id=${encodeURIComponent(garage.id)}`;
+  });
+
+  // --- QR modal ---
+  const qrModal = document.getElementById("qr-modal");
+  const qrBox = document.getElementById("qr-box");
+  const qrUrl = document.getElementById("qr-url");
+  let qrCurrent = null;
+
+  function openQr(g) {
+    const url = `${DOCKYARD.frontendOrigin}/scan.html?garage=${encodeURIComponent(g.id)}`;
+    qrBox.innerHTML = "";
+    qrCurrent = new QRCode(qrBox, { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+    document.getElementById("qr-name").textContent = g.name;
+    qrUrl.textContent = url;
+    qrModal.hidden = false;
+  }
+  document.getElementById("qr-close").addEventListener("click", () => { qrModal.hidden = true; });
+  qrModal.addEventListener("click", e => { if (e.target === qrModal) qrModal.hidden = true; });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") qrModal.hidden = true; });
+  qrUrl.addEventListener("click", () => {
+    navigator.clipboard && navigator.clipboard.writeText(qrUrl.textContent);
+    qrUrl.classList.add("copied");
+    setTimeout(() => qrUrl.classList.remove("copied"), 800);
+  });
+  document.getElementById("qr-download").addEventListener("click", () => {
+    const img = qrBox.querySelector("img");
+    const canvas = qrBox.querySelector("canvas");
+    const data = (img && img.src) || (canvas && canvas.toDataURL("image/png"));
+    if (!data) return;
+    const a = document.createElement("a");
+    a.href = data;
+    a.download = "dockyard-qr-" + (document.getElementById("qr-name").textContent || "garage") + ".png";
+    a.click();
   });
 
   loadGarages();
