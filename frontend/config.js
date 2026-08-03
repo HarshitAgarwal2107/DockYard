@@ -4,5 +4,11 @@
 //                 to reach this - swap for your LAN IP / domain when demoing)
 window.DOCKYARD = {
   gateway: "http://localhost:8080",
-  frontendOrigin: window.location.origin
+  frontendOrigin: window.location.origin,
+  // where driver-service serves the driver app (QR codes point here)
+  driverApp: "http://localhost:8083",
+  // where security-service serves the security console
+  securityApp: "http://localhost:8084",
+  // where master-admin-service serves the owner-provisioning console
+  masterAdminApp: "http://localhost:8085"
 };

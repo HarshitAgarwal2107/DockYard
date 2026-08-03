@@ -1,0 +1,18 @@
+server:
+  port: 8085
+  error:
+    include-message: always   # surface the friendly reasons in error JSON
+
+spring:
+  application:
+    name: master-admin-service
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    # Register under localhost so the gateway + inter-service lb:// calls never
+    # depend on the machine's (WSL/Hyper-V) hostname, which may not resolve.
+    hostname: localhost
+    prefer-ip-address: false

@@ -17,11 +17,28 @@ spring:
               uri: lb://garage-service
               predicates:
                 - Path=/api/garage/**
+            - id: driver-service
+              uri: lb://driver-service
+              predicates:
+                - Path=/api/driver/**
+            - id: security-service
+              uri: lb://security-service
+              predicates:
+                - Path=/api/security/**
+            - id: master-admin-service
+              uri: lb://master-admin-service
+              predicates:
+                - Path=/api/admin/**
 
 eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
+  instance:
+    # Register under localhost so the gateway + inter-service lb:// calls never
+    # depend on the machine's (WSL/Hyper-V) hostname, which may not resolve.
+    hostname: localhost
+    prefer-ip-address: false
 
 # MUST be identical to auth-service's jwt.secret
 jwt:

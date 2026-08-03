@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Master admin &middot; Dockyard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dockyard.css?v=1">
+<style>
+  /* master-admin owner table (built on the shared feed/list styles) */
+  .owners{width:100%;max-width:720px;margin-top:1rem;background:var(--panel);
+    border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
+  .owners-row{display:flex;align-items:center;gap:.8rem;padding:.7rem 1rem;
+    border-bottom:1px solid var(--line)}
+  .owners-row:last-child{border-bottom:none}
+  .owners-row .u{font-family:var(--mono);font-weight:600;flex:1;word-break:break-all}
+  .owners-row .meta{font-family:var(--mono);font-size:.66rem;color:var(--muted);letter-spacing:.08em}
+  .owners-empty{padding:1.4rem 1rem;color:var(--muted);text-align:center}
+  .owners-head{font-family:var(--mono);font-size:.62rem;letter-spacing:.2em;color:var(--muted);
+    text-transform:uppercase;padding:.6rem 1rem;background:var(--panel-2);border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body class="">
+<div class="stripe"></div>
+<header class="topbar">
+  <span class="mark">P</span><span class="brand">Dockyard</span>
+  <span style="flex:1"></span>
+  <span class="tag">MASTER</span>
+  <button class="linkbtn" id="out" hidden>Sign out</button>
+</header>
+
+<main>
+  <!-- LOGIN -->
+  <section class="panel" id="login" hidden>
+    <div class="panel-head">
+      <span class="tag">MASTER ACCESS</span>
+      <h2>Master admin</h2>
+      <p class="sub">Sign in to provision garage-owner accounts.</p>
+    </div>
+    <div class="panel-body">
+      <div class="field">
+        <label for="u">Username</label>
+        <input id="u" type="text" autocomplete="username" autofocus>
+      </div>
+      <div class="field">
+        <label for="p">Password</label>
+        <input id="p" type="password" autocomplete="current-password">
+      </div>
+      <button class="btn" id="go">Sign in</button>
+      <p class="msg" id="login-msg"></p>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section class="board board-wide" id="dash" hidden>
+    <span class="tag">MASTER</span>
+    <h2 style="margin-top:.8rem">Owner accounts</h2>
+    <p class="who">Signed in as <b id="who">-</b></p>
+
+    <div class="card create-card">
+      <h3>Provision a new owner</h3>
+      <form id="create-form" class="create-row">
+        <input type="text" id="new-user" placeholder="owner username" autocomplete="off" style="min-width:150px">
+        <input type="password" id="new-pass" placeholder="temporary password" autocomplete="new-password" style="min-width:150px">
+        <button class="btn btn-inline" type="submit">Create owner</button>
+      </form>
+      <p class="msg" id="create-msg"></p>
+    </div>
+
+    <div class="owners" id="owners">
+      <div class="owners-head">Owners</div>
+      <div class="owners-empty">loading...</div>
+    </div>
+    <p class="msg error" id="dash-msg"></p>
+  </section>
+</main>
+
+<footer>DOCKYARD &middot; MASTER ADMIN CONSOLE</footer>
+
+<script src="admin.js"></script>
+</body>
+</html>

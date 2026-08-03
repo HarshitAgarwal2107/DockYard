@@ -1,0 +1,22 @@
+server:
+  port: 8083
+  error:
+    include-message: always   # surface the friendly reasons in error JSON
+
+spring:
+  application:
+    name: driver-service
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    # Register under localhost so the gateway + inter-service lb:// calls never
+    # depend on the machine's (WSL/Hyper-V) hostname, which may not resolve.
+    hostname: localhost
+    prefer-ip-address: false
+
+dockyard:
+  # a session silent for this long is expired and its spot auto-released
+  session-ttl-seconds: 180

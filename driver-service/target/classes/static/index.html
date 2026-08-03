@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find a spot &middot; Dockyard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dockyard.css?v=1">
+</head>
+<body class="driver">
+<div class="stripe"></div>
+<header class="topbar">
+  <span class="mark">P</span><span class="brand">Dockyard</span>
+  <span style="flex:1"></span>
+  <span class="tag">DRIVER</span>
+</header>
+
+<main>
+  <!-- ENTRY: scan / manual id -->
+  <section class="drv" id="entry" hidden>
+    <p class="eyebrow">Find parking, fast</p>
+    <h2>Connect to a garage</h2>
+    <p class="muted" style="margin:.4rem 0 1rem">Scan the QR code at the entrance - no login, no signup.</p>
+    <button class="btn btn-inline" id="scan-btn">Scan QR</button>
+    <button class="linkbtn" id="scan-stop" hidden>Stop scanning</button>
+    <div id="reader" hidden></div>
+    <form class="entry-row" id="manual-form">
+      <input type="text" id="manual-id" placeholder="or type the garage code, e.g. riverside-mall-3f2a" autocomplete="off">
+      <button class="btn btn-inline" type="submit">Go</button>
+    </form>
+    <p class="msg error" id="entry-msg" style="margin-top:.8rem"></p>
+  </section>
+
+  <!-- VIEW: live floor plan + journey -->
+  <section class="drv" id="view" hidden>
+    <p class="eyebrow" id="v-name">-</p>
+    <p class="free-line"><b id="v-free">-</b> of <span id="v-total">-</span> spots free</p>
+    <div id="journey"></div>
+    <div class="tabs" id="v-tabs"></div>
+    <div class="drv-canvas-wrap"><canvas id="floor" width="640" height="440"></canvas></div>
+    <div class="drv-legend">
+      <span><span class="dot dot-free"></span>free</span>
+      <span><span class="dot dot-occ"></span>occupied</span>
+    </div>
+    <p class="updated" id="v-updated"></p>
+    <p class="msg error" id="view-msg"></p>
+    <button class="linkbtn" id="leave" style="margin-top:.8rem">Connect to a different garage</button>
+  </section>
+</main>
+
+<footer>DOCKYARD &middot; DRIVER VIEW</footer>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="driver.js"></script>
+</body>
+</html>

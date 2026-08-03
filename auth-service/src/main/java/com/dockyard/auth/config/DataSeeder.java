@@ -11,10 +11,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class DataSeeder {
 
-    // Demo accounts. Replace with real user management later.
+    // Bootstrap accounts. The MASTER admin provisions OWNER accounts from here on;
+    // the demo owner/security logins are kept for convenience.
     @Bean
     CommandLineRunner seedUsers(UserRepository repo) {
         return args -> {
+            if (!repo.existsByUsername("admin")) {
+                repo.save(new User("admin", BCrypt.hashpw("admin123", BCrypt.gensalt()), Role.MASTER));
+            }
             if (!repo.existsByUsername("owner")) {
                 repo.save(new User("owner", BCrypt.hashpw("owner123", BCrypt.gensalt()), Role.OWNER));
             }

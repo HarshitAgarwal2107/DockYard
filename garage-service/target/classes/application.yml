@@ -1,14 +1,17 @@
 server:
   port: 8082
+  error:
+    include-message: always   # surface the friendly reasons in error JSON
 
 spring:
   application:
     name: garage-service
 
   # File-backed H2 so garages/blueprints/spots survive restarts.
-  # The db lives in garage-service/data/ (relative to the module dir).
+  # "~" = user home, so the location is stable no matter where the service
+  # is launched from (IDE, mvn, different working directories).
   datasource:
-    url: jdbc:h2:file:./data/garagedb;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE
+    url: jdbc:h2:file:~/dockyard-data/garagedb;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -24,3 +27,8 @@ eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
+  instance:
+    # Register under localhost so the gateway + inter-service lb:// calls never
+    # depend on the machine's (WSL/Hyper-V) hostname, which may not resolve.
+    hostname: localhost
+    prefer-ip-address: false

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security console &middot; Dockyard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="dockyard.css?v=1">
+</head>
+<body class="security">
+<div class="stripe"></div>
+<header class="topbar">
+  <span class="mark">P</span><span class="brand">Dockyard</span>
+  <span style="flex:1"></span>
+  <span class="tag">SECURITY</span>
+  <button class="linkbtn" id="out" hidden>Sign out</button>
+</header>
+
+<main>
+  <!-- LOGIN -->
+  <section class="panel" id="login" hidden>
+    <div class="panel-head">
+      <span class="tag">SECURITY ACCESS</span>
+      <h2>Garage security console</h2>
+      <p class="sub" id="login-garage">Sign in with this garage's security credentials.</p>
+    </div>
+    <div class="panel-body">
+      <div class="field">
+        <label for="g">Garage code</label>
+        <input id="g" type="text" autocomplete="off" placeholder="e.g. riverside-mall-fd73">
+      </div>
+      <div class="field">
+        <label for="u">Username</label>
+        <input id="u" type="text" autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="p">Password</label>
+        <input id="p" type="password" autocomplete="current-password">
+      </div>
+      <button class="btn" id="go">Sign in</button>
+      <p class="msg" id="login-msg"></p>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section class="sec" id="dash" hidden>
+    <p class="eyebrow" id="d-name">-</p>
+    <h2>Live activity</h2>
+    <div class="stat-row">
+      <span><b id="d-free">-</b>/<span id="d-total">-</span><span class="lbl">spots free</span></span>
+      <span><b id="d-drivers">-</b><span class="lbl">active drivers</span></span>
+      <span><b id="d-status" style="font-size:1rem">-</b><span class="lbl">garage status</span></span>
+    </div>
+    <div class="sec-grid">
+      <div>
+        <div class="tabs" id="d-tabs" style="margin-bottom:.5rem"></div>
+        <div class="sec-canvas-wrap"><canvas id="floor" width="640" height="440"></canvas></div>
+        <div class="legend">
+          <span><span class="dot dot-free"></span>free</span>
+          <span><span class="dot dot-occ"></span>occupied</span>
+          <span><span class="dot dot-car"></span>car (live)</span>
+        </div>
+        <p class="updated" id="d-updated"></p>
+      </div>
+      <div class="feed">
+        <h3>Activity feed</h3>
+        <ul id="d-feed"><li class="t">waiting for events...</li></ul>
+      </div>
+    </div>
+    <p class="msg error" id="dash-msg"></p>
+  </section>
+</main>
+
+<footer>DOCKYARD &middot; SECURITY CONSOLE</footer>
+
+<script src="security.js"></script>
+</body>
+</html>

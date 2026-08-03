@@ -1,0 +1,24 @@
+server:
+  port: 8084
+  error:
+    include-message: always   # surface the friendly reasons in error JSON
+
+spring:
+  application:
+    name: security-service
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    # Register under localhost so the gateway + inter-service lb:// calls never
+    # depend on the machine's (WSL/Hyper-V) hostname, which may not resolve.
+    hostname: localhost
+    prefer-ip-address: false
+
+# MUST be identical to auth-service / api-gateway so the gateway can validate
+# the SECURITY tokens this service issues.
+jwt:
+  secret: "dockyard-dev-secret-change-me-please-0123456789-abcdefghij"
+  ttl-minutes: 480

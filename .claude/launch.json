@@ -6,6 +6,18 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "5502", "--directory", "frontend"],
       "port": 5502
+    },
+    {
+      "name": "driver",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5503", "--directory", "driver-service/src/main/resources/static"],
+      "port": 5503
+    },
+    {
+      "name": "security",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "5504", "--directory", "security-service/src/main/resources/static"],
+      "port": 5504
     }
   ]
 }

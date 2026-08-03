@@ -24,7 +24,10 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
 
     private static final List<String> OPEN_PATHS = List.of(
             "/api/auth/login",
-            "/api/auth/guest"
+            "/api/auth/guest",
+            "/api/driver/",         // driver connect/view flow starts with no token at all
+            "/api/security/login",  // security guards log in with per-garage credentials
+            "/api/admin/login"      // master admin logs in before holding a token
     );
 
     // Driver scan flow: garage metadata, blueprint and spots are readable with

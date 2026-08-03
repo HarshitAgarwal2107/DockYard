@@ -1,0 +1,6 @@
+com\dockyard\security\SecurityServiceApplication.class
+com\dockyard\security\web\SecurityController$1.class
+com\dockyard\security\client\DriverActivityClient.class
+com\dockyard\security\security\JwtService.class
+com\dockyard\security\web\SecurityController$LoginRequest.class
+com\dockyard\security\web\SecurityController.class

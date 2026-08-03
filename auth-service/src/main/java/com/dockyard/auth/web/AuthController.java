@@ -24,7 +24,7 @@ public class AuthController {
 
     public record LoginRequest(String username, String password) { }
 
-    /** OWNER / SECURITY login. Returns a signed JWT carrying the user's role. */
+    /** MASTER / OWNER / SECURITY login. Returns a signed JWT carrying the user's role. */
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest req) {
         Optional<User> found = users.findByUsername(req.username());
@@ -32,6 +32,9 @@ public class AuthController {
             return ResponseEntity.status(401).body(Map.of("error", "invalid credentials"));
         }
         User user = found.get();
+        if (!user.isEnabled()) {
+            return ResponseEntity.status(403).body(Map.of("error", "this account has been disabled"));
+        }
         String token = jwt.issueForUser(user.getUsername(), user.getRole());
         return ResponseEntity.ok(Map.of(
                 "token", token,

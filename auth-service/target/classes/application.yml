@@ -5,9 +5,10 @@ spring:
   application:
     name: auth-service
 
-  # In-memory H2 for now (resets on restart). Swap to Postgres later.
+  # File-backed H2 so master-admin-created owner accounts survive restarts.
+  # "~" = user home, so the location is stable regardless of launch dir.
   datasource:
-    url: jdbc:h2:mem:authdb;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:file:~/dockyard-data/authdb;DB_CLOSE_DELAY=-1;AUTO_SERVER=TRUE
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -23,6 +24,11 @@ eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
+  instance:
+    # Register under localhost so the gateway + inter-service lb:// calls never
+    # depend on the machine's (WSL/Hyper-V) hostname, which may not resolve.
+    hostname: localhost
+    prefer-ip-address: false
 
 # Shared HMAC secret - MUST match the value in api-gateway. Min 32 bytes for HS256.
 jwt:

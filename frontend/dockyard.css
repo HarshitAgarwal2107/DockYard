@@ -1,0 +1,432 @@
+/* =========================================================================
+   DOCKYARD DESIGN SYSTEM - the one shared stylesheet.
+
+   CANONICAL COPY: frontend/dockyard.css
+   SYNCED COPIES:  driver-service/src/main/resources/static/dockyard.css
+                   security-service/src/main/resources/static/dockyard.css
+   The services have no shared origin, so each ships an identical copy.
+   Edit the canonical file, then re-copy to the other two.
+
+   Identity: wayfinding / garage signage. Concrete-dark surfaces, high-vis
+   amber for owner + driver, signal green for security (body.security swaps
+   the accent), stencil-mono labels, Space Grotesk display type, and the
+   hazard-stripe motif along the top of every page.
+   ========================================================================= */
+
+/* ---------- 1. tokens ---------- */
+:root{
+  /* palette */
+  --concrete:#15171c;
+  --panel:#1c2028;
+  --panel-2:#232833;
+  --canvas:#111318;
+  --line:#2c323d;
+  --ink:#e9ebee;
+  --muted:#868d98;
+  --amber:#ffbe0b;    /* owner / driver / wayfinding high-vis */
+  --green:#3ddc84;    /* security / vacant */
+  --danger:#ff5d5d;
+  --accent:var(--amber);
+
+  /* spacing scale */
+  --s-1:.25rem; --s-2:.5rem; --s-3:.75rem; --s-4:1rem; --s-5:1.5rem; --s-6:2rem;
+
+  /* shape + depth */
+  --radius:4px;
+  --radius-lg:8px;
+  --shadow-1:0 4px 14px rgba(0,0,0,.35);
+  --shadow-2:0 10px 30px rgba(0,0,0,.5);
+
+  /* z layers */
+  --z-chrome:10;
+  --z-props:20;
+  --z-modal:50;
+
+  /* type */
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+  --display:"Space Grotesk",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --fs-label:.68rem;      /* mono labels / eyebrows */
+  --fs-small:.8rem;
+  --fs-body:.95rem;
+  --fs-h2:1.5rem;
+  --fs-h1:clamp(2.6rem,9vw,4.75rem);
+}
+
+/* security console re-skins the accent to signage green */
+body.security{--accent:var(--green)}
+
+/* ---------- 2. base ---------- */
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:var(--body);background:var(--concrete);color:var(--ink);
+  min-height:100vh;line-height:1.55;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;
+}
+a{color:inherit}
+::selection{background:var(--accent);color:var(--concrete)}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+button,input,select{font:inherit}
+button{cursor:pointer}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
+
+/* hazard stripe - the signature high-vis marking */
+.stripe{height:6px;flex:none;
+  background:repeating-linear-gradient(135deg,var(--accent) 0 14px,transparent 14px 28px)}
+
+/* ---------- 3. top bar ---------- */
+.topbar{display:flex;align-items:center;gap:.65rem;padding:var(--s-4) var(--s-5);
+  border-bottom:1px solid var(--line);z-index:var(--z-chrome)}
+.mark{
+  font-family:var(--mono);font-weight:700;letter-spacing:.02em;
+  border:2px solid var(--accent);color:var(--accent);
+  padding:.15rem .5rem;border-radius:var(--radius);font-size:.85rem;flex:none;
+}
+.brand{font-family:var(--display);font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;font-size:.95rem}
+
+main{flex:1;display:flex;align-items:center;justify-content:center;
+  padding:var(--s-6) 1.25rem}
+footer{padding:var(--s-4) var(--s-5);border-top:1px solid var(--line);color:var(--muted);
+  font-family:var(--mono);font-size:var(--fs-label);letter-spacing:.12em}
+
+/* app pages sit at the top, not vertically centred */
+body.blueprint main{display:block;padding:1.25rem var(--s-5);max-width:none}
+body.driver main,body.security main{align-items:flex-start;padding-top:var(--s-5)}
+
+/* ---------- 4. typography helpers ---------- */
+.eyebrow{font-family:var(--mono);font-size:.72rem;letter-spacing:.34em;
+  text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:.78rem}
+
+/* ---------- 5. buttons ---------- */
+.btn{
+  width:100%;background:var(--accent);color:var(--concrete);border:1px solid transparent;
+  font-family:var(--mono);font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  font-size:.82rem;padding:.8rem;border-radius:var(--radius);
+  transition:filter .15s,opacity .15s;
+}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.55;cursor:progress}
+.btn-inline{width:auto;padding:.6rem 1.1rem}
+
+/* ghost button */
+.linkbtn{background:none;border:1px solid var(--line);color:var(--muted);
+  font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;
+  padding:.5rem .9rem;border-radius:var(--radius);
+  transition:border-color .15s,color .15s}
+.linkbtn:hover{border-color:var(--accent);color:var(--accent)}
+.linkbtn:disabled{opacity:.35;pointer-events:none}
+.linkbtn.danger{color:var(--danger);border-color:var(--line)}
+.linkbtn.danger:hover{border-color:var(--danger);color:var(--danger)}
+
+/* editor tool buttons */
+.toolbtn{display:flex;align-items:center;gap:.45rem;background:var(--panel-2);
+  border:1px solid var(--line);color:var(--ink);font-family:var(--mono);
+  font-size:.74rem;letter-spacing:.05em;padding:.45rem .7rem;border-radius:var(--radius);
+  transition:border-color .15s,color .15s,opacity .15s}
+.toolbtn:hover{border-color:var(--muted)}
+.toolbtn.active{border-color:var(--accent);color:var(--accent)}
+.toolbtn.gated{opacity:.3;cursor:not-allowed}
+.toolbtn.gated:hover{border-color:var(--line)}
+.toolbtn kbd{font-family:var(--mono);font-size:.62rem;color:var(--muted);
+  border:1px solid var(--line);border-radius:3px;padding:0 .28rem}
+
+/* tabs (levels, floors) */
+.tabs{display:flex;gap:.35rem;flex-wrap:wrap}
+.tab{background:var(--panel-2);border:1px solid var(--line);color:var(--muted);
+  font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;
+  padding:.4rem .8rem;border-radius:var(--radius);
+  transition:border-color .15s,color .15s}
+.tab:hover{border-color:var(--muted)}
+.tab.active{border-color:var(--accent);color:var(--accent)}
+
+/* ---------- 6. forms ---------- */
+.field label{display:block;font-family:var(--mono);font-size:var(--fs-label);
+  letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}
+.field input{
+  width:100%;background:var(--concrete);border:1px solid var(--line);color:var(--ink);
+  border-radius:var(--radius);padding:.7rem .8rem;font-size:var(--fs-body);
+  font-family:var(--body);transition:border-color .15s}
+.field input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+
+.create-row{display:flex;gap:.6rem;flex-wrap:wrap}
+.create-row input{flex:1;min-width:200px;background:var(--concrete);
+  border:1px solid var(--line);color:var(--ink);border-radius:var(--radius);
+  padding:.6rem .8rem;font-size:var(--fs-body)}
+.create-row input:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+
+.entry-row{display:flex;gap:.6rem;margin-top:var(--s-4)}
+.entry-row input{flex:1;background:var(--concrete);border:1px solid var(--line);
+  color:var(--ink);border-radius:var(--radius);padding:.7rem .8rem;font-family:var(--mono)}
+
+/* checkbox chips (snap toggle etc.) */
+.snapbox{font-family:var(--mono);font-size:var(--fs-label);letter-spacing:.12em;
+  color:var(--muted);display:flex;align-items:center;gap:.4rem;cursor:pointer;
+  margin-left:.5rem;user-select:none}
+.snapbox input{accent-color:var(--accent);cursor:pointer}
+
+/* ---------- 7. messages / status ---------- */
+.msg{font-size:.83rem;min-height:1.1rem}
+.msg.error{color:var(--danger)}
+.msg.ok{color:var(--green)}
+
+.badge{font-family:var(--mono);font-size:.6rem;font-weight:700;letter-spacing:.16em;
+  padding:.15rem .45rem;border-radius:3px;align-self:center}
+.badge-draft{color:var(--muted);border:1px solid var(--line)}
+.badge-live{color:var(--concrete);background:var(--green)}
+
+.updated{font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;
+  color:var(--muted);margin-top:var(--s-2)}
+
+/* loading spinner (inline, in the interface's voice next to it) */
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid var(--line);
+  border-top-color:var(--accent);border-radius:50%;animation:dy-spin .8s linear infinite;flex:none}
+@keyframes dy-spin{to{transform:rotate(360deg)}}
+
+/* ---------- 8. cards / panels ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:1.25rem 1.4rem;margin-bottom:var(--s-4)}
+.card h3{font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+.card code{font-family:var(--mono);font-size:.82rem;color:var(--ink);word-break:break-all}
+
+/* access panel (logins) */
+.panel{width:100%;max-width:380px;background:var(--panel);
+  border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;
+  box-shadow:var(--shadow-1)}
+.panel-head{padding:1.4rem 1.5rem 1.25rem;border-bottom:1px solid var(--line)}
+.tag{display:inline-block;font-family:var(--mono);font-weight:700;font-size:.7rem;
+  letter-spacing:.22em;text-transform:uppercase;color:var(--concrete);
+  background:var(--accent);padding:.28rem .6rem;border-radius:var(--radius)}
+.panel-head h2{font-family:var(--display);font-weight:600;font-size:1.4rem;margin:.75rem 0 .15rem}
+.panel-head .sub{color:var(--muted);font-size:.85rem}
+.panel-body{padding:1.4rem 1.5rem 1.6rem;display:flex;flex-direction:column;gap:var(--s-4)}
+
+/* dashboard boards */
+.board{width:100%;max-width:640px}
+.board-wide{max-width:960px}
+.board h2{font-family:var(--display);font-weight:600;font-size:1.9rem;margin-bottom:.35rem}
+.board .who{font-family:var(--mono);font-size:.8rem;color:var(--muted);margin-bottom:var(--s-5)}
+.board .who b{color:var(--accent)}
+.toolrow{display:flex;align-items:center;gap:var(--s-4);margin-bottom:var(--s-4)}
+
+/* garage cards */
+.garage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--s-4)}
+.garage-card{margin-bottom:0;display:flex;flex-direction:column;gap:.35rem}
+.garage-card-head{display:flex;align-items:flex-start;gap:.5rem}
+.garage-card h4{font-family:var(--display);font-weight:600;font-size:1.05rem;flex:1;word-break:break-word}
+.garage-card .stats{font-family:var(--mono);font-size:.72rem;letter-spacing:.14em;color:var(--accent)}
+.garage-card .mono-id{color:var(--muted) !important;font-size:.66rem !important;letter-spacing:.08em !important}
+.garage-card .open{margin-top:0}
+.garage-card .card-actions{display:flex;gap:.5rem;margin-top:.7rem;align-items:center;flex-wrap:wrap}
+.empty-card{grid-column:1/-1;text-align:center;padding:2.2rem}
+.create-card{margin-bottom:var(--s-4)}
+
+/* ---------- 9. hero (driver landing) ---------- */
+.hero{max-width:640px;text-align:center}
+.hero h1{font-family:var(--display);font-weight:600;line-height:1.02;
+  font-size:var(--fs-h1);letter-spacing:-.01em;margin:.6rem 0 .4rem}
+.hero h1 .hi{color:var(--accent)}
+.hero p{color:var(--muted);max-width:34ch;margin:0 auto 1.75rem}
+.chev{color:var(--accent);letter-spacing:.1em;font-family:var(--mono);opacity:.8}
+.soon{display:inline-block;margin-top:var(--s-5);font-family:var(--mono);font-size:.72rem;
+  letter-spacing:.2em;text-transform:uppercase;color:var(--muted);
+  border:1px dashed var(--line);border-radius:999px;padding:.4rem .9rem;
+  transition:border-color .15s,color .15s}
+a.soon:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ---------- 10. modals ---------- */
+.modal-overlay{position:fixed;inset:0;background:rgba(8,9,12,.72);display:flex;
+  align-items:center;justify-content:center;z-index:var(--z-modal);padding:var(--s-4)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+  padding:1.4rem 1.6rem;max-width:360px;width:100%;text-align:center;
+  box-shadow:var(--shadow-2)}
+.modal-overlay[hidden]{display:none !important}
+.modal h3{font-family:var(--mono);font-size:.72rem;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--accent);margin-bottom:.5rem}
+.modal .muted{margin-bottom:var(--s-4);font-size:.8rem}
+.qr-box{display:flex;justify-content:center;margin-bottom:.9rem}
+.qr-box img,.qr-box canvas{background:#fff;padding:10px;border-radius:6px}
+.qr-url{display:block;font-family:var(--mono);font-size:.66rem;color:var(--muted);
+  word-break:break-all;cursor:pointer;margin-bottom:var(--s-4);padding:.4rem .5rem;
+  background:var(--concrete);border:1px solid var(--line);border-radius:var(--radius);
+  transition:border-color .15s,color .15s}
+.qr-url:hover{border-color:var(--muted);color:var(--ink)}
+.qr-url.copied{color:var(--green);border-color:var(--green)}
+.modal-row{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+
+/* ---------- 11. blueprint editor chrome ---------- */
+.name-input{background:none;border:none;border-bottom:1px dashed var(--line);color:var(--ink);
+  font-family:var(--display);font-weight:600;font-size:1.05rem;padding:.2rem .3rem;min-width:260px;
+  transition:border-color .15s}
+.name-input:focus-visible{outline:none;border-bottom-color:var(--accent)}
+
+.bp-toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:.6rem .9rem;margin-bottom:.75rem}
+.bp-label{font-family:var(--mono);font-size:.66rem;letter-spacing:.22em;
+  color:var(--muted);margin-right:.35rem}
+.bp-stat{font-family:var(--mono);font-size:.72rem;letter-spacing:.12em;color:var(--muted)}
+.bp-hint{color:var(--muted);font-size:.8rem;margin-top:.75rem}
+.bp-hint b{color:var(--ink)}
+.bp-floor .msg{min-height:0}
+
+/* tool swatches */
+.sw{width:12px;height:12px;border-radius:2px;display:inline-block;flex:none}
+.sw-spot{background:rgba(255,190,11,.25);outline:1px solid var(--amber)}
+.sw-lane{background:#2b313d}
+.sw-wall{background:#4a5160}
+.sw-pillar{background:radial-gradient(circle,#6a7180 0 3px,#2b313d 3px)}
+.sw-in{background:rgba(61,220,132,.3);outline:1px solid var(--green)}
+.sw-out{background:rgba(255,93,93,.3);outline:1px solid var(--danger)}
+.sw-erase{background:transparent;outline:1px dashed var(--muted)}
+.sw-select{background:transparent;outline:1px solid var(--ink)}
+.sw-floor{background:transparent;outline:1px dashed var(--amber)}
+.sw-camera{background:#1c2028;outline:1px solid var(--ink);border-radius:50%}
+
+/* canvas + chrome */
+.canvas-wrap{position:relative;border:1px solid var(--line);border-radius:var(--radius-lg);
+  background:var(--canvas);overflow:hidden;height:calc(100vh - 330px);min-height:420px}
+#canvas{position:absolute;inset:0}
+.scalebar{position:absolute;left:14px;bottom:12px;font-family:var(--mono);font-size:.66rem;
+  letter-spacing:.14em;color:var(--muted);pointer-events:none}
+.scalebar-line{height:5px;border-left:2px solid var(--muted);border-right:2px solid var(--muted);
+  border-bottom:2px solid var(--muted);margin-top:3px}
+.readout{position:absolute;right:14px;bottom:12px;font-family:var(--mono);font-size:.7rem;
+  color:var(--muted);background:rgba(21,23,28,.8);padding:.3rem .6rem;
+  border-radius:var(--radius);pointer-events:none}
+.readout b{color:var(--accent);font-weight:600}
+
+/* right-click properties menu */
+.props{position:absolute;z-index:var(--z-props);min-width:240px;max-width:300px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-2);padding:.9rem 1rem 1rem}
+.props h4{font-family:var(--mono);font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--accent);margin-bottom:.7rem}
+.props-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem .6rem;margin-bottom:.7rem}
+.props label{display:flex;flex-direction:column;gap:.25rem;font-family:var(--mono);
+  font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.props label.wide{grid-column:1/-1}
+.props input,.props select{background:var(--concrete);border:1px solid var(--line);color:var(--ink);
+  border-radius:var(--radius);padding:.35rem .45rem;font-family:var(--mono);font-size:.8rem;width:100%}
+.props input:focus-visible,.props select:focus-visible{outline:1px solid var(--accent);border-color:transparent}
+.props input:disabled{opacity:.5}
+.props label.chk{flex-direction:row;align-items:center;gap:.45rem;grid-column:1/-1}
+.props label.chk input{width:auto;accent-color:var(--accent)}
+.props .props-info{font-family:var(--mono);font-size:.68rem;color:var(--muted);
+  line-height:1.7;margin-bottom:.7rem}
+.props .row{display:flex;gap:.5rem}
+.props .btn-inline{padding:.45rem .8rem;font-size:.72rem}
+.props .conn{border-top:1px solid var(--line);padding-top:.6rem;margin-bottom:.7rem}
+.props .conn-head{font-family:var(--mono);font-size:.62rem;letter-spacing:.18em;
+  color:var(--muted);margin-bottom:.4rem}
+.props .conn-list{list-style:none;margin:0 0 .5rem;padding:0;max-height:130px;overflow-y:auto}
+.props .conn-list li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+  font-family:var(--mono);font-size:.72rem;color:var(--ink);padding:.15rem 0}
+.props .conn-list .conn-none{color:var(--muted)}
+.props .conn-rm{background:none;border:1px solid var(--line);color:var(--danger);
+  border-radius:3px;font-size:.7rem;line-height:1;padding:.1rem .35rem;
+  transition:border-color .15s}
+.props .conn-rm:hover{border-color:var(--danger)}
+
+/* ---------- 12. shared map chrome (driver + security read-only views) ---------- */
+#floor{display:block;width:100%}
+.drv-canvas-wrap,.sec-canvas-wrap{position:relative;border:1px solid var(--line);
+  border-radius:var(--radius-lg);background:var(--canvas);overflow:hidden}
+.legend,.drv-legend{display:flex;gap:1.2rem;font-family:var(--mono);font-size:.66rem;
+  letter-spacing:.12em;color:var(--muted);margin-top:.6rem;text-transform:uppercase;flex-wrap:wrap}
+.legend .dot,.drv-legend .dot{display:inline-block;width:10px;height:10px;border-radius:2px;
+  margin-right:.35rem;vertical-align:-1px}
+.dot-free{background:rgba(61,220,132,.55)}
+.dot-occ{background:rgba(255,93,93,.6)}
+.dot-car{background:var(--ink);border-radius:50%}
+
+/* ---------- 13. driver app ---------- */
+.drv{width:100%;max-width:680px;margin:0 auto}
+.drv h2{font-family:var(--display);font-weight:600;font-size:var(--fs-h2);margin:.2rem 0 .1rem}
+.drv .free-line{font-family:var(--mono);font-size:.95rem;margin:.4rem 0 1rem}
+.drv .free-line b{color:var(--green);font-size:1.5rem}
+.drv .tabs{margin:.4rem 0 .8rem}
+#reader{max-width:340px;margin:var(--s-4) auto;border:1px solid var(--line);
+  border-radius:var(--radius-lg);overflow:hidden}
+
+/* the journey card (state machine surface) */
+#journey{margin:.4rem 0 .8rem}
+.j-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.7rem}
+.j-card.slim{flex-direction:row;align-items:center;gap:.6rem;padding:.7rem 1rem;font-size:.9rem}
+.j-q{font-family:var(--display);font-weight:600;font-size:1.05rem}
+.hi-label{color:var(--accent)}
+.j-timer-line{font-family:var(--mono);font-size:.85rem;color:var(--muted)}
+.j-timer-line b{font-size:1.25rem;letter-spacing:.08em}
+.plate{font-family:var(--mono);font-weight:700;font-size:1.6rem;letter-spacing:.18em;
+  background:var(--ink);color:var(--concrete);border:2px solid var(--concrete);
+  border-radius:6px;padding:.35rem .9rem;align-self:flex-start}
+.j-row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.j-row input{background:var(--concrete);border:1px solid var(--line);color:var(--ink);
+  border-radius:var(--radius);padding:.55rem .7rem;font-family:var(--mono);
+  font-size:1rem;letter-spacing:.12em;text-transform:uppercase;width:200px}
+
+/* ---------- 14. security console ---------- */
+.sec{width:100%;max-width:960px;margin:0 auto}
+.sec h2{font-family:var(--display);font-weight:600;font-size:var(--fs-h2);margin:.2rem 0 .6rem}
+.sec-grid{display:grid;grid-template-columns:1fr 300px;gap:var(--s-4);align-items:start}
+.stat-row{display:flex;gap:1.6rem;font-family:var(--mono);margin:.2rem 0 .8rem;flex-wrap:wrap}
+.stat-row b{font-size:1.5rem;color:var(--accent)}
+.stat-row .lbl{font-size:.66rem;letter-spacing:.16em;color:var(--muted);
+  text-transform:uppercase;display:block}
+.feed{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);
+  padding:.9rem 1rem;max-height:480px;overflow-y:auto}
+.feed h3{font-family:var(--mono);font-size:.66rem;letter-spacing:.2em;color:var(--muted);
+  text-transform:uppercase;margin-bottom:.6rem}
+.feed ul{list-style:none;margin:0;padding:0}
+.feed li{font-family:var(--mono);font-size:.72rem;line-height:1.5;padding:.35rem 0;
+  border-bottom:1px dashed var(--line);color:var(--ink)}
+.feed li:last-child{border-bottom:none}
+.feed li .t{color:var(--muted);margin-right:.5rem}
+.feed li.ev-arrived{color:var(--green)}
+.feed li.ev-left,.feed li.ev-departed{color:var(--muted)}
+.feed li.ev-garage_full,.feed li.ev-session_expired{color:var(--danger)}
+
+/* thin dark scrollbars for feeds/lists */
+.feed::-webkit-scrollbar,.props .conn-list::-webkit-scrollbar{width:8px}
+.feed::-webkit-scrollbar-thumb,.props .conn-list::-webkit-scrollbar-thumb{
+  background:var(--line);border-radius:4px}
+.feed::-webkit-scrollbar-track,.props .conn-list::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- 15. responsive + touch ---------- */
+@media (pointer: coarse){
+  .btn,.btn-inline,.linkbtn,.tab,.toolbtn{min-height:44px}
+  .entry-row input,.j-row input,.create-row input,.field input{min-height:44px}
+}
+
+@media (max-width: 800px){
+  .sec-grid{grid-template-columns:1fr}
+  .feed{max-height:260px}
+}
+
+@media (max-width: 720px){
+  main{padding:var(--s-4) var(--s-3)}
+  .topbar{padding:var(--s-3) var(--s-4)}
+  body.blueprint main{padding:var(--s-3)}
+  .bp-toolbar{gap:.4rem;padding:.5rem .6rem}
+  .canvas-wrap{height:60vh;min-height:320px}
+  .board h2{font-size:1.5rem}
+  .plate{font-size:1.3rem;letter-spacing:.12em}
+  .j-row{width:100%}
+  .j-row .btn-inline{flex:1}
+  .j-row input{width:100%;flex:1}
+  .modal{padding:1.1rem 1.2rem}
+  .props{max-width:260px}
+  .stat-row{gap:1rem}
+}

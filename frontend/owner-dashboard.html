@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Owner console &middot; Dockyard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dockyard.css?v=1">
 </head>
 <body class="">
 <div class="stripe"></div>
@@ -43,11 +43,38 @@
   </section>
 </main>
 
+<!-- Activation modal -->
+<div class="modal-overlay" id="act-modal" hidden>
+  <div class="modal" style="text-align:left;max-width:420px">
+    <h3>Activation &middot; <span id="act-name"></span></h3>
+    <p class="muted small">Status: <b id="act-status"></b></p>
+    <div id="act-setup">
+      <p class="muted small" style="margin-top:.6rem">Every live garage needs a security account (the console login for the guard on site).</p>
+      <form id="act-sec-form" class="create-row" style="margin:.6rem 0">
+        <input type="text" id="act-user" placeholder="security username" autocomplete="off" style="min-width:130px">
+        <input type="password" id="act-pass" placeholder="password" autocomplete="new-password" style="min-width:120px">
+        <button class="linkbtn" type="submit">Save credentials</button>
+      </form>
+      <p class="msg" id="act-sec-msg"></p>
+    </div>
+    <div id="act-live-info" hidden>
+      <p class="muted small" style="margin-top:.6rem">Security console for this garage (give this to the guard):</p>
+      <code id="act-sec-url" class="qr-url" title="click to copy"></code>
+    </div>
+    <div class="modal-row" style="margin-top:.8rem">
+      <button class="btn btn-inline" id="act-toggle">Activate (go live)</button>
+      <button class="linkbtn" id="act-close">Close</button>
+    </div>
+    <p class="msg error" id="act-msg" style="margin-top:.6rem"></p>
+  </div>
+</div>
+
 <!-- QR modal -->
 <div class="modal-overlay" id="qr-modal" hidden>
   <div class="modal">
     <h3>Entrance QR &middot; <span id="qr-name"></span></h3>
     <p class="muted small">Print this and stick it at the garage entrance. Scanning it opens the live spot map - no app, no login.</p>
+    <p class="msg error" id="qr-draft-note" hidden>This garage is still DRAFT - drivers can only connect once it's live.</p>
     <div class="qr-box" id="qr-box"></div>
     <code id="qr-url" class="qr-url" title="click to copy"></code>
     <div class="modal-row">
@@ -59,9 +86,9 @@
 
 <footer>DOCKYARD &middot; OWNER CONSOLE</footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="qrcode.min.js"></script>
+<script src="config.js?v=11"></script>
+<script src="app.js?v=11"></script>
 <script>
   const s = requireRole("OWNER", "owner-login.html");
   document.getElementById("who").textContent = s.user || s.role;
@@ -92,15 +119,22 @@
       card.innerHTML = `
         <div class="garage-card-head">
           <h4></h4>
+          <span class="badge"></span>
           <button class="linkbtn danger del" title="Delete garage">&times;</button>
         </div>
         <p class="stats mono-id"></p>
         <p class="stats spots-line">loading spots...</p>
         <div class="card-actions">
           <button class="btn btn-inline open">Open blueprint</button>
+          <button class="linkbtn golive">Go live</button>
           <button class="linkbtn qr">QR</button>
         </div>`;
       card.querySelector("h4").textContent = g.name;
+      const badge = card.querySelector(".badge");
+      badge.textContent = g.status || "DRAFT";
+      badge.className = "badge " + ((g.status || "DRAFT") === "LIVE" ? "badge-live" : "badge-draft");
+      card.querySelector(".golive").textContent = (g.status || "DRAFT") === "LIVE" ? "Manage" : "Go live";
+      card.querySelector(".golive").addEventListener("click", () => openActivation(g));
       card.querySelector(".mono-id").textContent = g.id;
       card.querySelector(".open").addEventListener("click", () => {
         sessionStorage.setItem("dockyard.garageId", g.id);
@@ -161,16 +195,103 @@
   let qrCurrent = null;
 
   function openQr(g) {
-    const url = `${DOCKYARD.frontendOrigin}/scan.html?garage=${encodeURIComponent(g.id)}`;
-    qrBox.innerHTML = "";
-    qrCurrent = new QRCode(qrBox, { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+    actModal.hidden = true;   // only one modal at a time
+    const base = (window.DOCKYARD && DOCKYARD.driverApp) || "http://localhost:8083";
+    const url = `${base}/?garage=${encodeURIComponent(g.id)}`;
+    // populate text FIRST so a QR-render failure can't blank the whole modal
     document.getElementById("qr-name").textContent = g.name;
+    document.getElementById("qr-draft-note").hidden = (g.status || "DRAFT") === "LIVE";
     qrUrl.textContent = url;
+    qrBox.innerHTML = "";
+    try {
+      if (typeof QRCode === "undefined") throw new Error("QR library did not load");
+      qrCurrent = new QRCode(qrBox, { text: url, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+    } catch (e) {
+      qrBox.innerHTML = '<p class="muted small">Couldn\'t draw the QR here (offline?) - the link below works the same; copy it or reload with a connection.</p>';
+    }
     qrModal.hidden = false;
   }
+
+  // --- activation modal ---
+  const actModal = document.getElementById("act-modal");
+  const actMsg = document.getElementById("act-msg");
+  const actSecMsg = document.getElementById("act-sec-msg");
+  let actGarage = null;
+
+  function renderActivation() {
+    const live = (actGarage.status || "DRAFT") === "LIVE";
+    document.getElementById("act-name").textContent = actGarage.name;
+    const st = document.getElementById("act-status");
+    st.textContent = actGarage.status || "DRAFT";
+    st.style.color = live ? "var(--green)" : "var(--muted)";
+    document.getElementById("act-toggle").textContent = live ? "Deactivate" : "Activate (go live)";
+    document.getElementById("act-live-info").hidden = !live;
+    if (live) {
+      const base = (window.DOCKYARD && DOCKYARD.securityApp) || "http://localhost:8084";
+      document.getElementById("act-sec-url").textContent =
+        `${base}/?garage=${encodeURIComponent(actGarage.id)}`;
+    }
+  }
+
+  function openActivation(g) {
+    qrModal.hidden = true;   // only one modal at a time
+    actGarage = g;
+    actMsg.textContent = "";
+    actSecMsg.textContent = "";
+    document.getElementById("act-user").value = "";
+    document.getElementById("act-pass").value = "";
+    renderActivation();
+    actModal.hidden = false;
+    apiGet(`/api/garage/${encodeURIComponent(g.id)}/security`)
+      .then(r => r.ok ? r.json() : { configured: false })
+      .then(s => {
+        actSecMsg.className = "msg " + (s.configured ? "ok" : "");
+        actSecMsg.textContent = s.configured
+          ? "security credentials are set (submit again to replace them)"
+          : "no security credentials yet";
+      })
+      .catch(() => {});
+  }
+
+  document.getElementById("act-close").addEventListener("click", () => { actModal.hidden = true; loadGarages(); });
+  actModal.addEventListener("click", e => { if (e.target === actModal) { actModal.hidden = true; loadGarages(); } });
+
+  document.getElementById("act-sec-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const username = document.getElementById("act-user").value.trim();
+    const password = document.getElementById("act-pass").value;
+    if (!username || !password) { actSecMsg.className = "msg error"; actSecMsg.textContent = "username and password are both required"; return; }
+    const r = await apiSend("POST", `/api/garage/${encodeURIComponent(actGarage.id)}/security`, { username, password });
+    if (r.ok) {
+      actSecMsg.className = "msg ok";
+      actSecMsg.textContent = `security login "${username}" saved`;
+      document.getElementById("act-pass").value = "";
+    } else {
+      const b = await r.json().catch(() => ({}));
+      actSecMsg.className = "msg error";
+      actSecMsg.textContent = b.message || `failed (${r.status})`;
+    }
+  });
+
+  document.getElementById("act-toggle").addEventListener("click", async () => {
+    const live = (actGarage.status || "DRAFT") === "LIVE";
+    const r = await apiSend("POST", `/api/garage/${encodeURIComponent(actGarage.id)}/${live ? "deactivate" : "activate"}`);
+    if (r.ok) {
+      actGarage = await r.json();
+      actMsg.textContent = "";
+      renderActivation();
+    } else {
+      const b = await r.json().catch(() => ({}));
+      actMsg.textContent = b.message || `failed (${r.status})`;
+    }
+  });
   document.getElementById("qr-close").addEventListener("click", () => { qrModal.hidden = true; });
   qrModal.addEventListener("click", e => { if (e.target === qrModal) qrModal.hidden = true; });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") qrModal.hidden = true; });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (!qrModal.hidden) qrModal.hidden = true;
+    if (!actModal.hidden) { actModal.hidden = true; loadGarages(); }
+  });
   qrUrl.addEventListener("click", () => {
     navigator.clipboard && navigator.clipboard.writeText(qrUrl.textContent);
     qrUrl.classList.add("copied");

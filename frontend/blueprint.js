@@ -1,10 +1,10 @@
 // Dockyard blueprint editor - free-form infinite canvas (Konva).
 //
-// World units are METERS. The camera is {k, x, y}: k = zoom in px per meter,
-// (x, y) = screen-px offset of the world origin. Everything drawable lives in
-// a single "world" group scaled by the camera; the grid is drawn procedurally
-// for whatever world region is visible, so the canvas is unbounded in every
-// direction (negative coordinates included).
+// World units are METERS. The camera view is {k, x, y}: k = zoom in px per
+// meter, (x, y) = screen-px offset of the world origin. Everything drawable
+// lives in a single "world" group scaled by that transform; the grid is drawn
+// procedurally for whatever world region is visible, so the canvas is
+// unbounded in every direction (negative coordinates included).
 //
 // INPUT MODEL:
 //   left-drag with a tool  -> create (plain clicks never create)
@@ -14,24 +14,29 @@
 //   middle-mouse drag      -> pan (Space+left-drag as fallback), wheel zooms
 //   Esc                    -> cancel pick/draw/boundary path, else deselect + close menu
 //
-// IDS & LABELS: every element gets a stable "e_xxxx" id that persists in the
-// save JSON. Spots/entrances/exits auto-label by PLACEMENT ORDER per type per
-// level (p1, p2... / en1... / ex1...). Deleting an element does NOT renumber
-// survivors; new elements continue from the highest surviving auto number + 1
-// (freed numbers below the max are never reused). A custom label (editable in
-// the properties menu) overrides the auto label; clearing it falls back.
+// IDS & LABELS: every element gets a stable id ("e_xxxx", cameras "cam_xxxx")
+// that persists in the save JSON. Spots/entrances/exits/cameras auto-label by
+// PLACEMENT ORDER per type per level (p1... / en1... / ex1... / cam1...).
+// Deleting an element does NOT renumber survivors; new elements continue from
+// the highest surviving auto number + 1. A custom label (editable in the
+// properties menu) overrides the auto label; clearing it falls back.
 //
-// CONNECTS: entrances/exits carry a list of same-level element ids they link
-// to (the seed of the routing graph), edited via a click-to-toggle pick mode
-// and drawn as thin accent lines between element centres.
+// LINKS: entrances/exits carry "connects" (same-level element ids they route
+// to); cameras carry "covers" (same-level SPOT ids they watch). Both are
+// edited via a click-to-toggle pick mode and drawn as lines between centres.
+//
+// CAMERAS are point elements (x,y = mount point, centre origin) with a
+// rotatable translucent FOV cone (fov°, range m). Drag-to-create: the drag
+// START is the mount point and the drag direction aims the cone.
 //
 // FLOOR GATING: each level must first get a closed floor boundary (pen-tool
 // path of corner/bezier nodes: click = corner, click-drag = curve). Until
 // then only the Floor tool works; once closed, elements may only live fully
-// inside the boundary polygon (rotated corners are what get tested).
+// inside the boundary polygon (rotated outlines are what get tested).
 //
-// The Transformer sits on its own UNSCALED layer so its handles stay a
-// constant screen size while the world zooms underneath it.
+// PERSISTENCE: blueprints load from / save to garage-service through the
+// gateway (PUT /api/garage/{id}/blueprint); localStorage is only a fallback
+// when the backend can't be reached.
 
 const session = requireRole("OWNER", "owner-login.html");
 
@@ -48,8 +53,7 @@ const CLOSE_PX = 12;           // screen-px radius for clicking the start node t
 const DRAW_TOOLS = new Set(["spot", "lane", "wall", "pillar", "entrance", "exit", "camera"]);
 
 // Cameras are POINT elements (x,y = the mount point, centre-origin) with a
-// rotatable field-of-view cone. Drag-to-create: the drag START is the mount
-// point and the drag direction aims the cone. fov/range live in properties.
+// rotatable field-of-view cone. fov/range are edited in properties.
 const CAM = { w: 0.6, h: 0.6, fov: 90, range: 12 };
 
 // Area-like types: drawing one over another of the same type merges them into
@@ -57,10 +61,22 @@ const CAM = { w: 0.6, h: 0.6, fov: 90, range: 12 };
 // discrete on purpose.
 const MERGE_TYPES = new Set(["lane", "wall", "pillar"]);
 
+// Fixed stacking order, bottom -> top. Independent of the order things are
+// drawn: lanes are the ground layer, spots sit on the lanes, structure
+// (walls/pillars) over that, direction markers above, and cameras + their FOV
+// cones always ride on top. Enforced on-canvas by applyZOrder().
+const Z_ORDER = ["lane", "spot", "wall", "pillar", "entrance", "exit", "camera"];
+const zRank = type => {
+  const i = Z_ORDER.indexOf(type);
+  return i < 0 ? Z_ORDER.length : i;
+};
+
 const AUTO_PREFIX = { spot: "p", entrance: "en", exit: "ex", camera: "cam" };
 const SPOT_TYPES = ["standard", "compact", "accessible", "ev"];
 const FACING = { N: 0, E: 90, S: 180, W: 270 };
 const ROTATION_SNAPS = Array.from({ length: 24 }, (_, i) => i * 15);
+const ALL_ANCHORS = ["top-left", "top-center", "top-right", "middle-right",
+  "middle-left", "bottom-left", "bottom-center", "bottom-right"];
 
 const THEME = {
   amber: "#ffbe0b", green: "#3ddc84", red: "#ff5d5d",
@@ -105,9 +121,9 @@ let tool = "floor";
 let dirty = false;
 let altDown = false, spaceDown = false;
 let snapStep = GRID;           // adjustable from the floor-plan properties menu
-let connectPick = null;        // { sourceId } while picking connection targets
+let connectPick = null;        // { sourceId } while picking link targets
 
-/* stable short uid, unique across all levels ("cam_" prefix for cameras) */
+/* stable short uid, unique across all levels; cameras get a cam_ prefix */
 function newId(type) {
   const prefix = type === "camera" ? "cam_" : "e_";
   let id;
@@ -115,9 +131,6 @@ function newId(type) {
   while (state.levels.some(lv => lv.elements.some(e => e.id === id)));
   return id;
 }
-
-/* which link list an element carries (the seed of the routing/coverage graph) */
-const linkKey = el => el.type === "camera" ? "covers" : (el.type === "entrance" || el.type === "exit") ? "connects" : null;
 
 // Per-level state machine: boundary === null -> NO_BOUNDARY, else BOUNDARY_SET.
 // floorState.mode: "idle" | "draw" (pen tool, no boundary yet) | "edit" (adjust nodes)
@@ -135,6 +148,9 @@ const toolsEnabled = () => !!level().boundary && floorState.mode === "idle";
 
 const displayLabel = el => el.label || el.autoLabel || "";
 const isConnector = el => el.type === "entrance" || el.type === "exit";
+/* which id-list property an element carries: entrance/exit link out via
+   "connects", cameras watch spots via "covers" */
+const linkKey = el => el.type === "camera" ? "covers" : isConnector(el) ? "connects" : null;
 
 /* next auto label for a type on a level (see numbering policy at top of file) */
 function nextAutoLabel(type, lv = level()) {
@@ -149,7 +165,7 @@ function nextAutoLabel(type, lv = level()) {
   return pre + (max + 1);
 }
 
-/* ---------- stage & camera ---------- */
+/* ---------- stage & camera view ---------- */
 
 const cam = { k: 40, x: 0, y: 0 };
 
@@ -164,7 +180,7 @@ cam.y = stage.height() / 2;
 const gridLayer  = new Konva.Layer({ listening: false });
 const floorLayer = new Konva.Layer({ listening: false });  // boundary fill/dim/stroke, screen coords
 const mainLayer  = new Konva.Layer();
-const linksLayer = new Konva.Layer({ listening: false });  // connection lines, screen coords
+const linksLayer = new Konva.Layer({ listening: false });  // connects/covers lines, screen coords
 const floorUiLayer = new Konva.Layer();                    // node/handle widgets, screen coords
 const uiLayer    = new Konva.Layer();
 stage.add(gridLayer, floorLayer, mainLayer, linksLayer, floorUiLayer, uiLayer);
@@ -261,7 +277,7 @@ gridLayer.add(new Konva.Shape({
   }
 }));
 
-/* connection lines: entrance/exit centre -> each connected element's centre */
+/* link lines: entrance/exit "connects" (amber) + camera "covers" (faint) */
 function elCenter(el) {
   if (el.type === "camera") return { x: el.x, y: el.y };   // centre-origin
   const rad = (el.rotation || 0) * Math.PI / 180;
@@ -304,8 +320,8 @@ linksLayer.add(new Konva.Shape({
         }
       }
     };
-    draw("connects", "rgba(255,190,11,.55)", "rgba(255,190,11,.7)");   // routing links
-    draw("covers", "rgba(233,235,238,.28)", "rgba(233,235,238,.4)");   // camera coverage (faint)
+    draw("connects", "rgba(255,190,11,.55)", "rgba(255,190,11,.7)");
+    draw("covers", "rgba(233,235,238,.28)", "rgba(233,235,238,.4)");
   }
 }));
 
@@ -435,7 +451,7 @@ function snapFloorPoint(p, nodes, excludeIdx = -1) {
   return { x: bx !== null ? bx : snapV(p.x), y: by !== null ? by : snapV(p.y) };
 }
 
-/* every outline point of the element's ROTATED rectangle (nudged a hair toward
+/* every outline point of the element's ROTATED footprint (nudged a hair toward
    its centre so points exactly ON the boundary line still count as inside)
    must be inside the floor polygon */
 function insideFloorEl(el) {
@@ -475,6 +491,21 @@ function traceBoundaryPath(c, nodes, closed) {
   if (closed) c.closePath();
 }
 
+/* Diagonal "\\\" hatch tile, reused as the outer-wall fill. Built once. */
+let wallHatch = null;
+function wallHatchPattern(c) {
+  if (wallHatch) return wallHatch;
+  const t = document.createElement("canvas");
+  t.width = t.height = 7;
+  const tc = t.getContext("2d");
+  tc.strokeStyle = "rgba(180,187,198,.85)";
+  tc.lineWidth = 1.3;
+  tc.beginPath(); tc.moveTo(0, 0); tc.lineTo(7, 7);   // backslash, tiles seamlessly
+  tc.stroke();
+  wallHatch = c.createPattern(t, "repeat");
+  return wallHatch;
+}
+
 floorLayer.add(new Konva.Shape({
   listening: false,
   sceneFunc(ctx) {
@@ -485,10 +516,13 @@ floorLayer.add(new Konva.Shape({
 
     if (!editing && lv.boundary) {
       const nodes = lv.boundary.nodes;
+      const wallPx = Math.max(6, 0.35 * cam.k);   // wall thickness on screen
+
       // subtle concrete fill inside the usable floor
       c.beginPath(); traceBoundaryPath(c, nodes, true);
       c.fillStyle = "rgba(233,235,238,.045)"; c.fill();
-      // dim + hatch everything OUTSIDE the boundary
+
+      // everything OUTSIDE the boundary: dim it, then draw the outer wall.
       c.save();
       c.beginPath();
       c.rect(0, 0, stage.width(), stage.height());
@@ -496,12 +530,17 @@ floorLayer.add(new Konva.Shape({
       c.clip("evenodd");
       c.fillStyle = "rgba(8,9,12,.55)";
       c.fillRect(0, 0, stage.width(), stage.height());
-      c.beginPath();
-      const H = stage.height();
-      for (let x = -H; x < stage.width() + H; x += 26) { c.moveTo(x, 0); c.lineTo(x + H, H); }
-      c.strokeStyle = "rgba(233,235,238,.045)"; c.lineWidth = 1; c.stroke();
+      // Outer wall band: a wide stroke centred on the boundary is clipped to
+      // the outside, leaving an outer ring ~wallPx wide. Fill it solid, then
+      // overlay the "\\\" hatch pattern so it reads as a physical wall.
+      c.lineJoin = "miter";
+      c.beginPath(); traceBoundaryPath(c, nodes, true);
+      c.lineWidth = wallPx * 2; c.strokeStyle = "#3a4150"; c.stroke();
+      c.beginPath(); traceBoundaryPath(c, nodes, true);
+      c.lineWidth = wallPx * 2; c.strokeStyle = wallHatchPattern(c); c.stroke();
       c.restore();
-      // boundary stroke
+
+      // crisp boundary line on top
       c.beginPath(); traceBoundaryPath(c, nodes, true);
       c.strokeStyle = flash ? THEME.red : "#9aa1ac";
       c.lineWidth = flash ? 3 : 2;
@@ -747,14 +786,15 @@ const elFor = g => level().elements.find(e => e.id === g.id());
 
 /* world-space outline of an element, in polygon-clipping's MultiPolygon
    format: [polygon [ring [ [x,y], ... ] ]]. Rect elements become their four
-   rotated corners; polygon elements get rotation + translation applied. */
+   rotated corners; polygon elements get rotation + translation applied;
+   cameras use their small centre-origin marker box. */
 function worldPolyOf(el) {
   const rad = (el.rotation || 0) * Math.PI / 180;
   const cos = Math.cos(rad), sin = Math.sin(rad);
   const tx = ([px, py]) => [el.x + px * cos - py * sin, el.y + px * sin + py * cos];
   const rings = el.type === "camera"
     ? [[[-el.w / 2, -el.h / 2], [el.w / 2, -el.h / 2], [el.w / 2, el.h / 2], [-el.w / 2, el.h / 2]]]
-    : el.poly || [[[0, 0], [el.w, 0], [el.w, el.h], [0, el.h]]];
+    : (el.poly || [[[0, 0], [el.w, 0], [el.w, el.h], [0, el.h]]]);
   return [rings.map(ring => ring.map(tx))];
 }
 
@@ -771,6 +811,7 @@ function buildChildren(g, el) {
   const linked = srcList && srcList.includes(el.id);
   const strokeColor = oobIds.has(el.id) ? THEME.red : linked ? THEME.amber : s.stroke;
   const strokeWidth = oobIds.has(el.id) || linked ? 2.5 : 1.5;
+
   if (el.type === "camera") {
     // translucent field-of-view cone (rotation 0 = pointing up, like arrows)
     g.add(new Konva.Wedge({
@@ -787,16 +828,17 @@ function buildChildren(g, el) {
       strokeScaleEnabled: false, cornerRadius: 0.12
     }));
     g.add(new Konva.Circle({ radius: 0.13, fill: THEME.amber, listening: false }));
-    const text = displayLabel(el);
-    if (text) {
+    const camText = displayLabel(el);
+    if (camText) {
       g.add(new Konva.Text({
-        name: "label", text, x: -2, y: el.h / 2 + 0.12, width: 4, align: "center",
+        name: "label", text: camText, x: -2, y: el.h / 2 + 0.12, width: 4, align: "center",
         fontSize: 0.42, fontFamily: "IBM Plex Mono", fontStyle: "600",
         fill: THEME.ink, listening: false
       }));
     }
     return;
   }
+
   if (el.poly) {
     // merged union shape: rings in local coords, first ring outer, rest holes
     const sh = new Konva.Shape({
@@ -842,8 +884,13 @@ function buildChildren(g, el) {
   }
 }
 
-/* selection: the ONLY selected element is draggable; set via double-click */
+/* selection: the ONLY selected element is draggable; set via double-click.
+   Cameras get rotate-only handles (fov/range live in properties). */
 function setSelection(g) {
+  if (g) {
+    const el = elFor(g);
+    tr.enabledAnchors(el && el.type === "camera" ? [] : ALL_ANCHORS);
+  }
   tr.nodes(g ? [g] : []);
   world.getChildren().forEach(n => {
     if (n.getClassName() === "Group") n.draggable(toolsEnabled() && !spaceDown && n === g);
@@ -906,6 +953,24 @@ function addNode(el) {
   g.on("transformend", () => {
     const el2 = elFor(g);
     if (!el2) return;
+
+    if (el2.type === "camera") {
+      // rotate-only: position + rotation, size is fixed
+      const cand = { ...el2, x: g.x(), y: g.y(), rotation: g.rotation() };
+      if (floorPoly && !oobIds.has(el2.id) && !insideFloorEl(cand)) {
+        const pre = JSON.parse(g._pre);
+        g.setAttrs({ x: pre.x, y: pre.y, rotation: pre.rotation, scaleX: 1, scaleY: 1 });
+        flashBoundary("cameras must stay inside the floor");
+        clearDims();
+        return;
+      }
+      el2.x = g.x(); el2.y = g.y(); el2.rotation = g.rotation();
+      g.scale({ x: 1, y: 1 });
+      markDirty(); clearDims(); updateOOB(); snapshot();
+      renderProps();
+      return;
+    }
+
     let w = Math.max(MIN_SIZE, el2.w * g.scaleX());
     let h = Math.max(MIN_SIZE, el2.h * g.scaleY());
     if (snapActive()) {
@@ -950,13 +1015,10 @@ function createElement(type, x, y, w, h, rotation = 0) {
     label: "", autoLabel: nextAutoLabel(type), spotType: null
   };
   if (isConnector(el)) el.connects = [];
-  if (type === "camera") {
-    el.w = CAM.w; el.h = CAM.h;
-    el.fov = CAM.fov; el.range = CAM.range;
-    el.covers = [];
-  }
+  if (type === "camera") { el.fov = CAM.fov; el.range = CAM.range; el.covers = []; }
   level().elements.push(el);
   addNode(el);
+  applyZOrder();
   updateStats(); markDirty();
   return el;
 }
@@ -966,19 +1028,20 @@ function createPolygonElement(type, rings, label = "") {
   const xs = rings[0].map(p => p[0]), ys = rings[0].map(p => p[1]);
   const x = Math.min(...xs), y = Math.min(...ys);
   const el = {
-    id: newId(), type, x, y,
+    id: newId(type), type, x, y,
     w: Math.max(...xs) - x, h: Math.max(...ys) - y,
     rotation: 0, label, autoLabel: "", spotType: null,
     poly: rings.map(ring => ring.map(([px, py]) => [px - x, py - y]))
   };
   level().elements.push(el);
   addNode(el);
+  applyZOrder();
   updateStats(); markDirty();
   return el;
 }
 
 /* draw-time creation: a new area element that overlaps same-type elements
-   swallows them all into one union shape (connects references to the swallowed
+   swallows them all into one union shape (link references to the swallowed
    pieces are remapped onto the merged element) */
 function createOrUnion(type, x, y, w, h) {
   const pc = window.polygonClipping;
@@ -990,14 +1053,15 @@ function createOrUnion(type, x, y, w, h) {
   const union = pc.union(newPoly, ...overlapping.map(worldPolyOf));
   const swallowed = new Set(overlapping.map(e => e.id));
   const keepLabel = (overlapping.find(e => e.label) || {}).label || "";
-  overlapping.forEach(e => removeElement(e.id, { keepConnects: true }));
+  overlapping.forEach(e => removeElement(e.id, { keepLinks: true }));
   let last = null;
   union.forEach(rings => { last = createPolygonElement(type, rings, keepLabel); });
-  // remap connects that pointed at swallowed pieces onto the merged shape
   if (last) {
     level().elements.forEach(e => {
-      if (!e.connects) return;
-      e.connects = [...new Set(e.connects.map(id => swallowed.has(id) ? last.id : id))];
+      ["connects", "covers"].forEach(k => {
+        if (!e[k]) return;
+        e[k] = [...new Set(e[k].map(id => swallowed.has(id) ? last.id : id))];
+      });
     });
   }
   linksLayer.batchDraw();
@@ -1011,16 +1075,13 @@ function removeElement(id, opts = {}) {
   const i = els.findIndex(e => e.id === id);
   if (i >= 0) els.splice(i, 1);
   // strip the removed id from every connects/covers list on this level
-  if (!opts.keepConnects) {
+  if (!opts.keepLinks) {
     els.forEach(e => {
-      if (e.connects) {
-        const k = e.connects.indexOf(id);
-        if (k >= 0) e.connects.splice(k, 1);
-      }
-      if (e.covers) {
-        const k = e.covers.indexOf(id);
-        if (k >= 0) e.covers.splice(k, 1);
-      }
+      ["connects", "covers"].forEach(k => {
+        if (!e[k]) return;
+        const idx = e[k].indexOf(id);
+        if (idx >= 0) e[k].splice(idx, 1);
+      });
     });
   }
   if (connectPick && connectPick.sourceId === id) endPick();
@@ -1029,10 +1090,21 @@ function removeElement(id, opts = {}) {
   linksLayer.batchDraw();
 }
 
+/* Reorder the world's element groups to the fixed Z_ORDER (bottom -> top),
+   keeping creation order within each type. The Transformer lives on its own
+   layer, so selection handles stay visible regardless of an element's depth. */
+function applyZOrder() {
+  const groups = world.getChildren(n => n.getClassName() === "Group").slice();
+  groups.sort((a, b) => zRank((elFor(a) || {}).type) - zRank((elFor(b) || {}).type));
+  groups.forEach(g => g.moveToTop());   // ascending rank -> highest ends on top
+  mainLayer.batchDraw();
+}
+
 function buildLevelNodes() {
   setSelection(null);
   world.destroyChildren();
   level().elements.forEach(addNode);
+  applyZOrder();
   updateStats();
   linksLayer.batchDraw();
 }
@@ -1080,8 +1152,9 @@ oobJumpBtn.addEventListener("click", () => {
   if (!el || !g) return;
   setToolRaw("select");
   setSelection(g);
-  cam.x = stage.width() / 2 - (el.x + el.w / 2) * cam.k;
-  cam.y = stage.height() / 2 - (el.y + el.h / 2) * cam.k;
+  const c = elCenter(el);
+  cam.x = stage.width() / 2 - c.x * cam.k;
+  cam.y = stage.height() / 2 - c.y * cam.k;
   applyCamera();
 });
 
@@ -1247,20 +1320,24 @@ stage.on("mousedown", e => {
   }
   if (e.evt.button !== 0) return;
 
-  // connection-pick mode: left-click toggles targets, nothing else happens
+  // link-pick mode: left-click toggles targets, nothing else happens
   if (connectPick) {
     const g = elementGroupOf(e.target);
     const src = level().elements.find(x => x.id === connectPick.sourceId);
-    const key = src ? linkKey(src) : null;
-    if (g && src && key && g.id() !== src.id) {
-      const list = src[key];
-      const i = list.indexOf(g.id());
-      if (i >= 0) list.splice(i, 1); else list.push(g.id());
-      markDirty(); snapshot();
-      const el2 = elFor(g);
-      if (el2) buildChildren(g, el2);
-      linksLayer.batchDraw();
-      renderProps();
+    if (g && src && g.id() !== src.id) {
+      const key = linkKey(src);
+      const tEl = elFor(g);
+      if (key === "covers" && (!tEl || tEl.type !== "spot")) {
+        flashBoundary("cameras can only cover spots");
+      } else if (key) {
+        const list = src[key];
+        const i = list.indexOf(g.id());
+        if (i >= 0) list.splice(i, 1); else list.push(g.id());
+        markDirty(); snapshot();
+        if (tEl) buildChildren(g, tEl);
+        linksLayer.batchDraw();
+        renderProps();
+      }
     }
     return;
   }
@@ -1297,10 +1374,17 @@ stage.on("mousedown", e => {
   draft = {
     x0: p.x, y0: p.y,
     sx: e.evt.clientX, sy: e.evt.clientY,   // screen start, to tell a click from a drag
-    node: new Konva.Rect({
-      stroke: THEME.amber, strokeWidth: 1.2, strokeScaleEnabled: false,
-      dash: [6 / cam.k, 4 / cam.k], fill: "rgba(255,190,11,.06)", listening: false
-    })
+    node: tool === "camera"
+      // camera: drag start = mount point, drag direction = aim
+      ? new Konva.Arrow({
+          points: [snapV(p.x), snapV(p.y), snapV(p.x), snapV(p.y)],
+          stroke: THEME.amber, fill: THEME.amber, strokeWidth: 1.2,
+          strokeScaleEnabled: false, pointerLength: 0.5, pointerWidth: 0.5, listening: false
+        })
+      : new Konva.Rect({
+          stroke: THEME.amber, strokeWidth: 1.2, strokeScaleEnabled: false,
+          dash: [6 / cam.k, 4 / cam.k], fill: "rgba(255,190,11,.06)", listening: false
+        })
   };
   world.add(draft.node);
 });
@@ -1334,9 +1418,16 @@ stage.on("mousemove", e => {
   }
 
   if (draft) {
-    const r = dragRect(draft.x0, draft.y0, p.x, p.y);
-    draft.node.setAttrs({ x: r.x, y: r.y, width: r.w, height: r.h });
-    showDims(r.w, r.h);
+    if (tool === "camera") {
+      const pts = draft.node.points();
+      draft.node.points([pts[0], pts[1], p.x, p.y]);
+      const deg = (Math.atan2(p.y - draft.y0, p.x - draft.x0) * 180 / Math.PI + 90 + 360) % 360;
+      roDims.textContent = `aim ${deg.toFixed(0)}° · `;
+    } else {
+      const r = dragRect(draft.x0, draft.y0, p.x, p.y);
+      draft.node.setAttrs({ x: r.x, y: r.y, width: r.w, height: r.h });
+      showDims(r.w, r.h);
+    }
   }
 });
 
@@ -1378,20 +1469,22 @@ window.addEventListener("mouseup", e => {
     if (Date.now() - lastDblSelect > 150) setSelection(null);
     return;
   }
+
   if (tool === "camera") {
-    // Camera: point placement at drag start, rotation aimed toward drag end
-    const cx = snapV(d.x0), cy = snapV(d.y0);
-    const angle = Math.atan2(p.y - d.y0, p.x - d.x0) * 180 / Math.PI + 90;
-    const cand = { type: "camera", x: cx, y: cy, w: CAM.w, h: CAM.h, rotation: angle };
-    if (floorPoly && !pointInPoly({ x: cx, y: cy }, floorPoly)) {
-      flashBoundary("cameras must be inside the floor");
+    const x = snapV(d.x0), y = snapV(d.y0);
+    let rot = (Math.atan2(p.y - d.y0, p.x - d.x0) * 180 / Math.PI + 90 + 360) % 360;
+    if (snapActive()) rot = Math.round(rot / 15) * 15;
+    const cand = { type: "camera", x, y, w: CAM.w, h: CAM.h, rotation: rot };
+    if (floorPoly && !insideFloorEl(cand)) {
+      flashBoundary("cameras must stay inside the floor");
       return;
     }
-    const el = createElement("camera", cx, cy, CAM.w, CAM.h, angle);
+    createElement("camera", x, y, CAM.w, CAM.h, rot);
     updateOOB();
     snapshot();
     return;
   }
+
   const r = dragRect(d.x0, d.y0, p.x, p.y);
   const min = snapActive() ? snapStep : MIN_SIZE;
   const cand = { type: tool, x: r.x, y: r.y, w: Math.max(min, r.w), h: Math.max(min, r.h), rotation: 0 };
@@ -1474,20 +1567,10 @@ function openProps() {
   propsFor = sel ? sel.id() : null;
   propsEl.hidden = false;   // unhide BEFORE rendering (renderProps no-ops while hidden)
   renderProps();
-  // initial position near the click, then clamp
-  propsEl.style.left = sp.x + "px";
-  propsEl.style.top  = sp.y + "px";
-  clampProps();
-}
-
-/* keep the menu inside the canvas wrap after content changes */
-function clampProps() {
-  if (propsEl.hidden) return;
+  // clamp inside the canvas wrap
   const mw = propsEl.offsetWidth, mh = propsEl.offsetHeight;
-  const curL = parseFloat(propsEl.style.left) || 0;
-  const curT = parseFloat(propsEl.style.top) || 0;
-  propsEl.style.left = Math.max(8, Math.min(curL, wrap.clientWidth - mw - 8)) + "px";
-  propsEl.style.top  = Math.max(8, Math.min(curT, wrap.clientHeight - mh - 8)) + "px";
+  propsEl.style.left = Math.max(8, Math.min(sp.x, wrap.clientWidth - mw - 8)) + "px";
+  propsEl.style.top  = Math.max(8, Math.min(sp.y, wrap.clientHeight - mh - 8)) + "px";
 }
 
 function closeProps() {
@@ -1503,7 +1586,6 @@ function renderProps() {
   if (propsFor && !el) { closeProps(); return; }
   propsEl.innerHTML = el ? elementPropsHtml(el) : floorPropsHtml();
   wireProps(el);
-  clampProps();
 }
 
 function elementPropsHtml(el) {
@@ -1523,25 +1605,27 @@ function elementPropsHtml(el) {
   if (el.type === "camera") {
     extra = num("fov", el.fov || CAM.fov, 5, "FOV (°)") + num("range", el.range || CAM.range, 1, "Range (m)");
   }
-  // links section: "connects" for entrances/exits, "covers" for cameras
+  const geo = el.type === "camera"
+    ? num("x", el.x, 0.5, "X (m)") + num("y", el.y, 0.5, "Y (m)") + num("rotation", el.rotation || 0, 15, "Rot (°)")
+    : num("x", el.x, 0.5, "X (m)") + num("y", el.y, 0.5, "Y (m)") +
+      num("w", el.w, 0.5, "W (m)") + num("h", el.h, 0.5, "H (m)") +
+      num("rotation", el.rotation || 0, 15, "Rot (°)");
   const lk = linkKey(el);
   const picking = connectPick && connectPick.sourceId === el.id;
   const conn = !lk ? "" : `
     <div class="conn">
-      <div class="conn-head">${lk.toUpperCase()} (${(el[lk] || []).length})</div>
+      <div class="conn-head">${lk === "covers" ? "COVERS (spots)" : "CONNECTS"} (${(el[lk] || []).length})</div>
       <ul class="conn-list">${(el[lk] || []).map(id => {
         const t = level().elements.find(x => x.id === id);
         return `<li><span>${escHtml(t ? (displayLabel(t) || t.type) : id)}</span><button class="conn-rm" data-rm="${id}" title="remove">&times;</button></li>`;
       }).join("") || '<li class="conn-none">none</li>'}</ul>
-      <button class="linkbtn" id="props-pick">${picking ? "Done picking" : (lk === "covers" ? "Pick covered spots" : "Add connection")}</button>
-      ${picking ? `<p class="props-info">click elements on the canvas to toggle ${lk} · Esc to finish</p>` : ""}
+      <button class="linkbtn" id="props-pick">${picking ? "Done picking" : (lk === "covers" ? "Add covered spot" : "Add connection")}</button>
+      ${picking ? '<p class="props-info">click elements on the canvas to toggle links · Esc to finish</p>' : ""}
     </div>`;
   return `<h4>${escHtml(el.type)}${el.poly ? " (merged)" : ""} · ${escHtml(displayLabel(el) || el.id)}</h4>
     <div class="props-grid">
       <label class="wide">Label<input type="text" data-k="label" value="${escHtml(el.label)}" placeholder="${escHtml(el.autoLabel || "(none)")}" maxlength="24"></label>
-      ${num("x", el.x, 0.5, "X (m)")}${num("y", el.y, 0.5, "Y (m)")}
-      ${num("w", el.w, 0.5, "W (m)")}${num("h", el.h, 0.5, "H (m)")}
-      ${num("rotation", el.rotation || 0, 15, "Rot (°)")}
+      ${geo}
       ${extra}
     </div>
     ${conn}
@@ -1578,11 +1662,10 @@ function wireProps(el) {
   });
   propsEl.querySelectorAll(".conn-rm").forEach(btn => {
     btn.addEventListener("click", () => {
-      const lk = linkKey(el);
-      if (!lk) return;
       const id = btn.dataset.rm;
-      const i = el[lk].indexOf(id);
-      if (i >= 0) el[lk].splice(i, 1);
+      const list = el[linkKey(el)];
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1);
       markDirty(); snapshot();
       linksLayer.batchDraw();
       renderProps();
@@ -1593,7 +1676,7 @@ function wireProps(el) {
     if (connectPick && connectPick.sourceId === el.id) endPick();
     else {
       connectPick = { sourceId: el.id };
-      updateOOB();   // rebuilds children -> highlights connected targets
+      updateOOB();   // rebuilds children -> highlights linked targets
       renderProps();
     }
   });
@@ -1633,11 +1716,11 @@ function applyElementProp(el, key, value) {
     renderProps();
     return;
   }
-  // Camera-specific numeric props: fov and range
   if (key === "fov" || key === "range") {
-    if (!isFinite(value) || value <= 0) { renderProps(); return; }
-    el[key] = value;
+    if (!isFinite(value)) { renderProps(); return; }
+    el[key] = key === "fov" ? Math.min(360, Math.max(10, value)) : Math.min(100, Math.max(1, value));
     buildChildren(g, el);
+    linksLayer.batchDraw();
     markDirty(); snapshot();
     renderProps();
     return;
@@ -1853,15 +1936,19 @@ function blueprintJson() {
       elements: lv.elements.map(el => {
         const o = { id: el.id, type: el.type, label: displayLabel(el) };
         if (el.type === "spot" && el.spotType) o.spotType = el.spotType;
+        if (el.type === "camera") {
+          o.x = round3(el.x); o.y = round3(el.y);
+          o.rotation = round3(el.rotation || 0);
+          o.fov = round3(el.fov || CAM.fov);
+          o.range = round3(el.range || CAM.range);
+          // covers may only reference spots that still exist on this level
+          o.covers = (el.covers || []).filter(cid =>
+            cid !== el.id && lv.elements.some(x => x.id === cid && x.type === "spot"));
+          return o;
+        }
         if (isConnector(el)) {
           // drop stale references (deleted / other-level ids) on the way out
           o.connects = (el.connects || []).filter(id =>
-            id !== el.id && lv.elements.some(x => x.id === id));
-        }
-        if (el.type === "camera") {
-          o.fov = el.fov || CAM.fov;
-          o.range = el.range || CAM.range;
-          o.covers = (el.covers || []).filter(id =>
             id !== el.id && lv.elements.some(x => x.id === id));
         }
         if (el.poly) {
@@ -1898,8 +1985,8 @@ function saveBlockers() {
   return null;
 }
 
-// The real garage-service blueprint endpoint lands next phase - swap it here.
-const blueprintEndpoint = name => `/api/garage/${encodeURIComponent(name)}/blueprint`;
+// Blueprints persist in garage-service through the gateway.
+const blueprintEndpoint = () => `/api/garage/${encodeURIComponent(garageId)}/blueprint`;
 const storageKey = () => `dockyard.blueprint.${garageId || "draft"}`;
 
 async function save() {
@@ -1907,19 +1994,21 @@ async function save() {
   if (blocker) { flash(blocker, true); return; }
   const json = blueprintJson();
   try {
-    const res = await apiSend("PUT", `/api/garage/${encodeURIComponent(garageId)}/blueprint`, json);
+    const res = await apiSend("PUT", blueprintEndpoint(), json);
     if (res.status === 401) {
       localStorage.setItem(storageKey(), JSON.stringify(json));
       flash("session expired - blueprint kept locally; sign in again, then save", true);
       return;
     }
     if (!res.ok) throw new Error("HTTP " + res.status);
+    localStorage.removeItem(storageKey());   // server copy is now the truth
     dirty = false;
-    flash("saved " + new Date().toLocaleTimeString());
+    const body = await res.json().catch(() => ({}));
+    flash(`saved ${body.spots != null ? "(" + body.spots + " spots) " : ""}` + new Date().toLocaleTimeString());
   } catch (e) {
     localStorage.setItem(storageKey(), JSON.stringify(json));
     dirty = false;
-    flash("backend not ready - saved locally " + new Date().toLocaleTimeString());
+    flash("backend unreachable - saved locally " + new Date().toLocaleTimeString());
   }
 }
 document.getElementById("save").addEventListener("click", save);
@@ -1986,8 +2075,9 @@ function restoreFromDraft(json) {
         el.connects = Array.isArray(e.connects) ? e.connects.filter(x => typeof x === "string") : [];
       }
       if (e.type === "camera") {
-        el.fov = e.fov || CAM.fov;
-        el.range = e.range || CAM.range;
+        el.w = CAM.w; el.h = CAM.h;
+        el.fov = typeof e.fov === "number" ? e.fov : CAM.fov;
+        el.range = typeof e.range === "number" ? e.range : CAM.range;
         el.covers = Array.isArray(e.covers) ? e.covers.filter(x => typeof x === "string") : [];
       }
       if (e.shape === "polygon" && Array.isArray(e.rings) && e.rings.length) {
@@ -2000,12 +2090,13 @@ function restoreFromDraft(json) {
       return el;
     })
   }));
-  // drop connects/covers that reference ids missing from the same level
+  // drop link ids that reference elements missing from the same level
   state.levels.forEach(lv => {
     const ids = new Set(lv.elements.map(e => e.id));
     lv.elements.forEach(e => {
-      if (e.connects) e.connects = e.connects.filter(id => ids.has(id) && id !== e.id);
-      if (e.covers) e.covers = e.covers.filter(id => ids.has(id) && id !== e.id);
+      ["connects", "covers"].forEach(k => {
+        if (e[k]) e[k] = e[k].filter(id => ids.has(id) && id !== e.id);
+      });
     });
   });
   state.active = 0;
@@ -2040,17 +2131,13 @@ async function loadGarage() {
   state.name = detail.name;
   nameEl.value = detail.name;
 
-  // Try to load the blueprint from the backend first; fall back to localStorage
-  let loaded = false;
+  // blueprint: server copy first, local draft as fallback
+  let restored = false;
   try {
-    const bpRes = await apiGet(`/api/garage/${encodeURIComponent(garageId)}/blueprint`);
-    if (bpRes.ok) {
-      const bpJson = await bpRes.json();
-      restoreFromDraft(bpJson);
-      loaded = true;
-    }
+    const bres = await apiGet(`/api/garage/${encodeURIComponent(garageId)}/blueprint`);
+    if (bres.ok) { restoreFromDraft(await bres.json()); restored = true; }
   } catch (e) { /* backend blueprint unavailable */ }
-  if (!loaded) {
+  if (!restored) {
     try { restoreFromDraft(JSON.parse(localStorage.getItem(storageKey()))); } catch (e) { /* corrupt draft */ }
   }
 
@@ -2070,7 +2157,7 @@ window.__bp = {
   stage, cam, state, createElement, createOrUnion, blueprintJson, setTool, applyCamera,
   undo, redo, floorState, tryCloseFloor, confirmFloorEdit, beginFloorEdit, updateOOB,
   insideFloorEl, saveBlockers, toolsEnabled, setSelection, openProps, closeProps, endPick,
-  displayLabel, nextAutoLabel,
+  displayLabel, nextAutoLabel, save,
   get connectPick() { return connectPick; },
   get selection() { return tr.nodes().map(n => n.id()); },
   get propsOpen() { return !propsEl.hidden; },
@@ -2079,5 +2166,5 @@ window.__bp = {
   get floorPoly() { return floorPoly; },
   get oob() { return [...oobIds]; },
   get tool() { return tool; },
-  get history() { return { len: history.length, idx: histIdx } }
+  get history() { return { len: history.length, idx: histIdx }; }
 };

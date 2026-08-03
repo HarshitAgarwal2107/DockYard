@@ -28,6 +28,14 @@ public class Spot {
     @Column(nullable = false)
     private boolean occupied = false;
 
+    /** Centre of the spot in world meters (from the blueprint), for routing
+        and nearest-spot assignment. */
+    @Column(nullable = false)
+    private double x = 0;
+
+    @Column(nullable = false)
+    private double y = 0;
+
     protected Spot() { }
 
     public Spot(String garageId, String level, String label) {
@@ -42,4 +50,7 @@ public class Spot {
     public String getLabel() { return label; }
     public boolean isOccupied() { return occupied; }
     public void setOccupied(boolean occupied) { this.occupied = occupied; }
+    public double getX() { return x; }
+    public double getY() { return y; }
+    public void setCenter(double x, double y) { this.x = x; this.y = y; }
 }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blueprint editor &middot; Dockyard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dockyard.css?v=1">
 </head>
 <body class="blueprint">
 <div class="stripe"></div>
@@ -81,7 +81,7 @@
     <div id="props" class="props" hidden></div>
   </div>
 
-  <p class="bp-hint"><b>Map the floor first:</b> with the Floor tool, click to add corner points, click-drag to add curved points, then click the first point (or <b>Enter</b>) to close &middot; <b>Esc</b> cancels, <b>Backspace</b> removes the last point. Then: <b>left-drag</b> with a tool draws (plain clicks never create) &middot; <b>double-click</b> selects an element, drag the selection to move it &middot; <b>right-click</b> opens properties (element when selected, floor plan otherwise) &middot; <b>middle-mouse</b> drags pan (<b>Space</b>+drag as fallback) &middot; scroll zooms &middot; <b>Alt</b> bypasses snap &middot; <b>Del</b> deletes the selection &middot; <b>0&ndash;9</b> pick tools (cameras: drag from position toward where it should aim) &middot; <b>Ctrl+Z</b>/<b>Ctrl+Y</b> undo/redo &middot; <b>Ctrl+S</b> saves.</p>
+  <p class="bp-hint"><b>Map the floor first:</b> with the Floor tool, click to add corner points, click-drag to add curved points, then click the first point (or <b>Enter</b>) to close &middot; <b>Esc</b> cancels, <b>Backspace</b> removes the last point. Then: <b>left-drag</b> with a tool draws (plain clicks never create) &middot; <b>double-click</b> selects an element, drag the selection to move it &middot; <b>right-click</b> opens properties (element when selected, floor plan otherwise) &middot; <b>middle-mouse</b> drags pan (<b>Space</b>+drag as fallback) &middot; scroll zooms &middot; <b>Alt</b> bypasses snap &middot; <b>Del</b> deletes the selection &middot; <b>0&ndash;9</b> pick tools (cameras: drag from position toward where it should aim) &middot; <b>Ctrl+Z</b>/<b>Ctrl+Y</b> undo/redo &middot; <b>Ctrl+S</b> saves. Stacking is fixed regardless of draw order: <b>lanes</b> at the bottom, then spots, walls, pillars, entrances/exits, and <b>cameras</b> on top.</p>
 </main>
 
 <footer>DOCKYARD &middot; BLUEPRINT EDITOR</footer>
@@ -90,6 +90,6 @@
 <script src="https://unpkg.com/polygon-clipping@0.15.7/dist/polygon-clipping.umd.js"></script>
 <script src="config.js?v=11"></script>
 <script src="app.js?v=11"></script>
-<script src="blueprint.js?v=11"></script>
+<script src="blueprint.js?v=12"></script>
 </body>
 </html>
